@@ -340,7 +340,7 @@ export function mergeIgnoringUndefined<T>(
 }
 
 export function usePrevious<T>(value: T) {
-  const ref = useRef<T>(); // Create a ref to store the previous value
+  const ref = useRef<T | undefined>(undefined); // Create a ref to store the previous value
 
   useLayoutEffect(() => {
     ref.current = value; // Update the ref's current value after each render
@@ -646,8 +646,7 @@ export function willSavePaymentMethod(
  */
 export function isChromeMobileBrowser(): boolean {
   type UserAgentData =
-    | { platform: string; brands: { brand: string }[] }
-    | undefined;
+    { platform: string; brands: { brand: string }[] } | undefined;
   const userAgentData = (
     navigator as unknown as { userAgentData: UserAgentData }
   ).userAgentData;
