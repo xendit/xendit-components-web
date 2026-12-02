@@ -1,4 +1,5 @@
 import { ChannelProperties } from "./backend-types/channel";
+import type { CustomerDetailsValues } from "./customer-fields";
 
 /**
  * @public
@@ -34,6 +35,7 @@ export type XenditEventMap = {
   "channel-properties-changed": XenditChannelPropertiesChangedEvent;
   "current-channel-changed": XenditCurrentChannelChangedEvent;
   "will-save-payment-method": XenditWillSavePaymentMethodEvent;
+  "customer-details-changed": XenditCustomerDetailsChangedEvent;
 };
 
 /**
@@ -112,6 +114,18 @@ export class XenditWillSavePaymentMethodEvent extends Event {
 
   constructor(public willSavePaymentMethod: boolean) {
     super(XenditWillSavePaymentMethodEvent.type, {});
+  }
+}
+
+/**
+ * @public
+ * Fired whenever a value in the customer details form changes. Contains all current values.
+ */
+export class XenditCustomerDetailsChangedEvent extends Event {
+  static type = "customer-details-changed" as const;
+
+  constructor(public values: CustomerDetailsValues) {
+    super(XenditCustomerDetailsChangedEvent.type, {});
   }
 }
 
