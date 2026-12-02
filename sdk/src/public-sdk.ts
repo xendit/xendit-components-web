@@ -995,7 +995,7 @@ export class XenditComponents extends EventTarget {
   }
 
   /**
-   * @public
+   * @internal
    * Creates a UI component for collecting customer details (name, email, phone number and
    * shipping address), according to the `customer_fields` setting of the session.
    *
