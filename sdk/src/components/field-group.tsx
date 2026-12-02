@@ -7,7 +7,6 @@ import { internal } from "../internal";
 import { useSdk } from "./session-provider";
 import { getLocalizedErrorMessage } from "../localization";
 import { channelPropertyFieldValidate } from "../validation";
-import { getCardDetailsForCurrentCardNumber } from "../utils-channel-properties";
 import {
   InternalPopulateFieldForSimulationEvent,
   InternalSetFieldTouchedEvent,
@@ -136,7 +135,12 @@ const FieldGroup = ({
         continue;
       }
 
-      const err = channelPropertyFieldValidate(field, channelProperties ?? {});
+      const err = channelPropertyFieldValidate(
+        field,
+        channelProperties ?? {},
+        channel,
+        channelComponentData,
+      );
       if (!err) {
         // ok, no error
         continue;
@@ -144,29 +148,6 @@ const FieldGroup = ({
 
       errors[formFieldName(field)] =
         getLocalizedErrorMessage(t, err, field) ?? "";
-    }
-
-    // brand mismatch check for credit_card_number
-    for (const field of fieldGroup) {
-      if (field.type.name !== "credit_card_number") continue;
-      if (!touchedFields[formFieldName(field)]) continue;
-      if (errors[formFieldName(field)] !== undefined) continue;
-
-      const allowedBrands = channel?.card?.brands;
-      const schemes = getCardDetailsForCurrentCardNumber(
-        channelProperties,
-        channelComponentData,
-      )?.schemes;
-      if (allowedBrands?.length && schemes?.length) {
-        if (!schemes.some((s) => allowedBrands.some((b) => b.name === s))) {
-          errors[formFieldName(field)] =
-            getLocalizedErrorMessage(
-              t,
-              { localeKey: "validation.card_brand_not_allowed" },
-              field,
-            ) ?? "";
-        }
-      }
     }
 
     return errors;

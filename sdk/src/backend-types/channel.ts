@@ -61,6 +61,10 @@ export type BffChannel = {
       name: string;
       logo_url: string;
     }[];
+    /** Brands to enforce for card validation. If present, only these brands are accepted. */
+    brands_enforced?: {
+      name: string;
+    }[];
   };
 
   /** Not returned from backend. Affects mock action generated when submitting in mock mode. */

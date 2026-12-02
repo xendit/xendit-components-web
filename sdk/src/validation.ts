@@ -268,19 +268,14 @@ export function channelPropertiesAreValid(
     channelProperties,
     channelComponentData,
   )) {
-    if (channelPropertyFieldValidate(field, channelProperties)) {
-      return false;
-    }
-  }
-
-  const allowedBrands = channel.card?.brands;
-  const schemes = getCardDetailsForCurrentCardNumber(
-    channelProperties,
-    channelComponentData,
-  )?.schemes;
-  if (allowedBrands?.length && schemes?.length) {
-    const allowedNames = allowedBrands.map((b) => b.name);
-    if (!schemes.some((s) => allowedNames.includes(s))) {
+    if (
+      channelPropertyFieldValidate(
+        field,
+        channelProperties,
+        channel,
+        channelComponentData,
+      )
+    ) {
       return false;
     }
   }
@@ -292,6 +287,8 @@ export function channelPropertiesAreValid(
 export function channelPropertyFieldValidate(
   field: ChannelFormField,
   channelProperties: ChannelProperties,
+  channel?: BffChannel | null,
+  channelComponentData?: ChannelComponentData | null,
 ) {
   if (field.type.name === "credit_card_expiry") {
     const month = getChannelPropertyValue(
@@ -338,6 +335,24 @@ export function channelPropertyFieldValidate(
     const error = validate(field, value);
     if (error) {
       return error;
+    }
+  }
+
+  // Card brand validation for credit_card_number field
+  if (
+    field.type.name === "credit_card_number" &&
+    channel &&
+    channelComponentData
+  ) {
+    const allowedBrands = channel.card?.brands_enforced ?? channel.card?.brands;
+    const schemes = getCardDetailsForCurrentCardNumber(
+      channelProperties,
+      channelComponentData,
+    )?.schemes;
+    if (allowedBrands?.length && schemes?.length) {
+      if (!schemes.some((s) => allowedBrands.some((b) => b.name === s))) {
+        return { localeKey: "validation.card_brand_not_allowed" } as LocaleKey;
+      }
     }
   }
 }
