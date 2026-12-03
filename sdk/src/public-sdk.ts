@@ -262,7 +262,7 @@ export class XenditComponents extends EventTarget {
       paymentChannels: Map<string, CachedChannelComponent>;
       customerDetailsForm: {
         element: HTMLElement;
-        ref: RefObject<CustomerDetailsFormComponentHandle>;
+        ref: RefObject<CustomerDetailsFormComponentHandle | null>;
         values: CustomerDetailsValues;
       } | null;
       actionContainer: HTMLElement | null;
