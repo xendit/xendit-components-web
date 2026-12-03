@@ -340,7 +340,7 @@ export function mergeIgnoringUndefined<T>(
 }
 
 export function usePrevious<T>(value: T) {
-  const ref = useRef<T>(); // Create a ref to store the previous value
+  const ref = useRef<T | undefined>(undefined); // Create a ref to store the previous value
 
   useLayoutEffect(() => {
     ref.current = value; // Update the ref's current value after each render
@@ -639,4 +639,23 @@ export function willSavePaymentMethod(
     default:
       return false;
   }
+}
+
+/**
+ * Return true if a browser is chrome mobile (recent version only - requires navigator.userAgentData)
+ */
+export function isChromeMobileBrowser(): boolean {
+  type UserAgentData =
+    { platform: string; brands: { brand: string }[] } | undefined;
+  const userAgentData = (
+    navigator as unknown as { userAgentData: UserAgentData }
+  ).userAgentData;
+  if (!userAgentData) return false;
+
+  const isAndroid = userAgentData.platform === "Android";
+  const isChrome = userAgentData.brands.some(
+    (brand) => brand.brand === "Google Chrome" || brand.brand === "Chromium",
+  );
+
+  return isAndroid && isChrome;
 }
