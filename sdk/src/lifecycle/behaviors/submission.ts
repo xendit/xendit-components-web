@@ -237,9 +237,7 @@ export class SubmissionBehavior implements Behavior {
       values: this.bb.customerDetailsFormValues,
     });
     let customerDetails:
-      | CreatePaymentRequestCustomer
-      | CustomerDetails
-      | undefined;
+      CreatePaymentRequestCustomer | CustomerDetails | undefined;
     if (customerDetailsPlan.active) {
       customerDetails = mapCustomerDetailsToPayload(
         customerDetailsPlan,
