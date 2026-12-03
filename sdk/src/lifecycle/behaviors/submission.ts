@@ -38,7 +38,15 @@ import { BlackboardType } from "../behavior-tree";
 import { Behavior } from "../behavior-tree-runner";
 import { NetworkError } from "../../networking";
 import { discardPaymentEntity } from "./utils/discard";
-import { CustomerDetails } from "../../backend-types/customer";
+import {
+  CreatePaymentRequestCustomer,
+  CustomerDetails,
+} from "../../backend-types/customer";
+import {
+  buildCustomerFieldPlan,
+  mapCustomerDetailsToPayload,
+  parseCustomerFieldsConfig,
+} from "../../customer-fields";
 import { SessionTelemetryScope } from "../../telemetry";
 import { TelemetryEvents } from "../../telemetry-events";
 import { inferSubmissionEndReason } from "./utils-submission";
@@ -217,10 +225,32 @@ export class SubmissionBehavior implements Behavior {
       this.bb.channelData?.savePaymentMethod;
 
     // send customer details if channel wants it, and merchant did NOT already give us a customer
-    const customerDetails =
-      this.bb.channel?.requires_customer_details && !this.bb.world.customer
-        ? (this.bb.channelData?.customerDetails ?? { given_names: "" })
-        : undefined;
+    // when the customer details form is active, it is the only source of customer data
+    const customerDetailsPlan = buildCustomerFieldPlan({
+      sessionMode: this.bb.world.session.mode,
+      hasCustomer: !!this.bb.world.customer,
+      config: parseCustomerFieldsConfig(
+        this.bb.world.settings?.customer_fields,
+      ),
+      channelRequiresCustomerDetails:
+        !!this.bb.channel.requires_customer_details,
+      values: this.bb.customerDetailsFormValues,
+    });
+    let customerDetails:
+      | CreatePaymentRequestCustomer
+      | CustomerDetails
+      | undefined;
+    if (customerDetailsPlan.active) {
+      customerDetails = mapCustomerDetailsToPayload(
+        customerDetailsPlan,
+        this.bb.customerDetailsFormValues,
+      );
+    } else {
+      customerDetails =
+        this.bb.channel?.requires_customer_details && !this.bb.world.customer
+          ? (this.bb.channelData?.customerDetails ?? { given_names: "" })
+          : undefined;
+    }
 
     // make actual request
     const promise = asyncSubmit(
@@ -328,7 +358,7 @@ async function asyncSubmit(
   channelProperties: ChannelProperties,
   abortController: AbortController,
   savePaymentMethod: boolean | undefined,
-  customerDetails: CustomerDetails | undefined,
+  customerDetails: CreatePaymentRequestCustomer | CustomerDetails | undefined,
   subscription: BffSubscription | undefined,
 ): Promise<BffPaymentEntity> {
   let result: BffPaymentToken | BffPaymentRequest;
