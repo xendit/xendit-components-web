@@ -105,6 +105,22 @@ export function isCustomerFieldsActive(config: CustomerFieldsConfig): boolean {
   );
 }
 
+/**
+ * True iff the customer details form renders at least one field, ignoring the channel.
+ * Single source of truth for `plan.active`.
+ */
+export function isCustomerDetailsFormActive(input: {
+  sessionMode: BffSessionMode;
+  hasCustomer: boolean;
+  config: CustomerFieldsConfig;
+}): boolean {
+  return (
+    input.sessionMode === "PAYMENT_LINK" &&
+    !input.hasCustomer &&
+    isCustomerFieldsActive(input.config)
+  );
+}
+
 function isFilled(value: string): boolean {
   return value.trim().length > 0;
 }
@@ -143,9 +159,11 @@ export function buildCustomerFieldPlan(input: {
 }): CustomerDetailsPlan {
   const { config } = input;
   if (
-    input.sessionMode !== "PAYMENT_LINK" ||
-    input.hasCustomer ||
-    !isCustomerFieldsActive(config)
+    !isCustomerDetailsFormActive({
+      sessionMode: input.sessionMode,
+      hasCustomer: input.hasCustomer,
+      config,
+    })
   ) {
     return { active: false, groups: [] };
   }
