@@ -24,6 +24,12 @@ import { CustomerDetails } from "../backend-types/customer";
 import { changedChannelProperties } from "../utils-channel-properties";
 import { getTelemetry } from "../telemetry";
 import { TelemetryEvents } from "../telemetry-events";
+import { internal } from "../internal";
+import {
+  buildCustomerFieldPlan,
+  EMPTY_CUSTOMER_DETAILS_VALUES,
+  parseCustomerFieldsConfig,
+} from "../customer-fields";
 
 const ChannelContext = createContext<BffChannel | null>(null);
 
@@ -77,8 +83,21 @@ export const ChannelRoot: FunctionComponent<Props> = (props) => {
     savePaymentMethod,
   );
 
+  // when the customer details form is active, it replaces the legacy Given Names field
+  const customerFieldsActive = buildCustomerFieldPlan({
+    sessionMode: session.mode,
+    hasCustomer: !!customer,
+    config: parseCustomerFieldsConfig(
+      sdk[internal].worldState?.settings?.customer_fields,
+    ),
+    channelRequiresCustomerDetails: !!resolvedChannel.requires_customer_details,
+    values: EMPTY_CUSTOMER_DETAILS_VALUES,
+  }).active;
+
   const shouldShowCustomerDetailsForm =
-    resolvedChannel.requires_customer_details && !customer;
+    resolvedChannel.requires_customer_details &&
+    !customer &&
+    !customerFieldsActive;
   const instructions = instructionsAsTuple(resolvedChannel.instructions);
 
   const telemetrySentEventKeys = useRef(new Set<string>());
