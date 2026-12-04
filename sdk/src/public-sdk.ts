@@ -136,6 +136,7 @@ import {
   buildCustomerFieldPlan,
   CustomerDetailsValues,
   EMPTY_CUSTOMER_DETAILS_VALUES,
+  isCustomerDetailsFormActive,
   parseCustomerFieldsConfig,
 } from "./customer-fields";
 import { getTelemetry, SessionTelemetry } from "./telemetry";
@@ -874,6 +875,21 @@ export class XenditComponents extends EventTarget {
   getSettings(): XenditSettings | null {
     this.assertInitialized();
     return bffSettingsToPublic(this[internal].worldState.settings);
+  }
+
+  /**
+   * @internal
+   * True iff the customer details form renders at least one field for this session.
+   * Independent of the selected channel.
+   */
+  isCustomerDetailsFormRequired(): boolean {
+    this.assertInitialized();
+    const world = this[internal].worldState;
+    return isCustomerDetailsFormActive({
+      sessionMode: world.session.mode,
+      hasCustomer: !!world.customer,
+      config: parseCustomerFieldsConfig(world.settings?.customer_fields),
+    });
   }
 
   /**
