@@ -250,6 +250,11 @@ export interface XenditBusinessCustomer {
    */
   mobileNumber?: string;
 
+  /**
+   * Phone number of customer in E.164 format +(country code)(subscriber number)
+   */
+  phoneNumber?: string;
+
   businessDetail: {
     /**
      * Name of the busines
