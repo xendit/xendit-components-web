@@ -244,7 +244,7 @@ async function googlepayProbeAsync(
     );
 
     try {
-      // ignore response for now, since cancel doesn't return what we expect
+      // ignore response for now, since cancel isn't possible yet
       await googlepayCancelWrapper(sdk, abortSignal);
     } catch (err) {
       console.error("Failed to cancel googlepay", err);
