@@ -97,7 +97,7 @@ export class CardInfoBehavior implements Behavior {
       .then(() => {
         if (this.bb.mock) {
           if (this.bb.sdkKey.publicKey) {
-            // in mock mode, if the ciphertext can actually be a base64-encoded JSON mock response
+            // in mock mode, the ciphertext can actually be a base64-encoded JSON mock response
             const encodedMockResponse =
               parseEncryptedFieldValue(cardNumber).cipherText;
             try {
