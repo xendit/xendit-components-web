@@ -403,20 +403,14 @@ async function googlepayAsync(
       TelemetryEvents.DigitalWalletClose(false, statusCode),
     );
 
-    // cancel the PRs created by googlepayGetConfigWrapper
-    // We don't know if the request was sent or not, so try to cancel.
-    // If the cancel endpoint returns a poll response, the payment succeeded or is pending.
     if (needsCancel) {
-      let cancelResponse: BffPollResponse | undefined;
       try {
-        cancelResponse = await googlepayCancelWrapper(sdk);
+        // ignore response for now
+        await googlepayCancelWrapper(sdk);
       } catch (err) {
         console.error("Failed to cancel googlepay", err);
         return { type: "error", statusCode: "UNKNOWN_ERROR" };
       }
-      // TODO: go to polling state if we failed to cancel on the backend (once backend supports canceling these)
-      // (for now just fall through)
-      void cancelResponse;
     }
 
     // the user canceled the gpay sheet and also we successfully canceled the PRs, so we can safely do nothing
