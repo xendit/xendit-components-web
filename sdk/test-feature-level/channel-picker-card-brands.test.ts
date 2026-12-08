@@ -10,14 +10,13 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function cardInfoCiphertext(overrides: Record<string, unknown>): string {
+function cardInfoFakeCiphertext(schemes: string[], bin?: string): string {
   return btoa(
     JSON.stringify({
-      schemes: ["VISA"],
+      schemes,
       country_codes: ["ID"],
       require_billing_information: false,
-      bin: null,
-      ...overrides,
+      bin: bin ?? null,
     }),
   );
 }
@@ -30,12 +29,16 @@ function fireIframeEvent(iframe: HTMLIFrameElement, data: IframeEvent) {
   window.dispatchEvent(event);
 }
 
-async function typeCardNumber(iframe: HTMLIFrameElement, ciphertext: string) {
+async function typeCardNumber(
+  iframe: HTMLIFrameElement,
+  schemes: string[],
+  bin?: string,
+) {
   fireIframeEvent(iframe, {
     type: "xendit-iframe-change",
     empty: false,
     valid: false,
-    encrypted: [{ iv: "IV", value: ciphertext }],
+    encrypted: [{ iv: "IV", value: cardInfoFakeCiphertext(schemes, bin) }],
     validationErrorCodes: [],
   });
   await sleep(300); // CardInfoBehavior debounce
@@ -197,10 +200,7 @@ describe("channel picker card brands", () => {
 
     // a BIN lookup resolving to exactly one scheme (VISA) with a bin present so
     // card-bin-changed fires
-    await typeCardNumber(
-      iframe,
-      cardInfoCiphertext({ schemes: ["VISA"], bin: "42345678" }),
-    );
+    await typeCardNumber(iframe, ["VISA"], "42345678");
     await waitFor(() => {
       expect(rowLogoStates(accordionItem)).toEqual([
         { alt: "VISA", disabled: false },
@@ -214,10 +214,7 @@ describe("channel picker card brands", () => {
     const { accordionItem, iframe } = await openCardPicker();
 
     // a single-scheme lookup disables the non-matching logos
-    await typeCardNumber(
-      iframe,
-      cardInfoCiphertext({ schemes: ["VISA"], bin: "42345678" }),
-    );
+    await typeCardNumber(iframe, ["VISA"], "42345678");
     await waitFor(() => {
       expect(rowLogoStates(accordionItem)).toEqual([
         { alt: "VISA", disabled: false },
@@ -250,10 +247,7 @@ describe("channel picker card brands", () => {
   it("leaves all brand logos enabled when the schemes carry more than one entry", async () => {
     const { accordionItem, iframe } = await openCardPicker();
 
-    await typeCardNumber(
-      iframe,
-      cardInfoCiphertext({ schemes: ["VISA", "MASTERCARD"], bin: "42345678" }),
-    );
+    await typeCardNumber(iframe, ["VISA", "MASTERCARD"], "42345678");
     await waitFor(() => {
       const input = document.querySelector(".xendit-iframe-container");
       assert(input);
@@ -272,10 +266,7 @@ describe("channel picker card brands", () => {
 
     // single scheme that is not one of VISA/MASTERCARD/JCB -> co-brand edge case,
     // no change rather than disabling everything
-    await typeCardNumber(
-      iframe,
-      cardInfoCiphertext({ schemes: ["DISCOVER"], bin: "42345678" }),
-    );
+    await typeCardNumber(iframe, ["DISCOVER"], "42345678");
     await sleep(1);
 
     expect(rowLogoStates(accordionItem)).toEqual([
