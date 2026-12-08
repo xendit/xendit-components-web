@@ -172,16 +172,14 @@ export const DigitalWalletGooglepay: FunctionComponent<Props> = (props) => {
       }
 
       case "success": {
-        let targetChannel: XenditPaymentChannel | null;
+        let targetChannel: XenditPaymentChannel;
         if (googlepayResult.paymentData) {
           // this is the channel the user used
           targetChannel = findTargetChannel(googlepayResult.paymentData);
         } else {
-          // something went wrong, we have to submit because there might have been a payment
-          // but we don't know the channel
-          targetChannel = null;
+          // TODO: go to polling state but we don't know what the channel is
+          return;
         }
-        assert(targetChannel);
 
         let channelProperties: ChannelProperties = {};
         const useFakeSubmissionFlow = targetChannel.channelCode !== "CARDS";
@@ -399,8 +397,7 @@ async function googlepayAsync(
   } catch (err) {
     const statusCode =
       ((err as { statusCode?: string }).statusCode as
-        | GooglePayErrorCode
-        | "CANCELED") ?? "UNKNOWN_ERROR";
+        GooglePayErrorCode | "CANCELED") ?? "UNKNOWN_ERROR";
 
     getTelemetry(sdk).append(
       TelemetryEvents.DigitalWalletClose(false, statusCode),
@@ -410,19 +407,19 @@ async function googlepayAsync(
     // We don't know if the request was sent or not, so try to cancel.
     // If the cancel endpoint returns a poll response, the payment succeeded or is pending.
     if (needsCancel) {
-      let cancelResponse;
+      let cancelResponse: BffPollResponse | undefined;
       try {
         cancelResponse = await googlepayCancelWrapper(sdk);
       } catch (err) {
         console.error("Failed to cancel googlepay", err);
         return { type: "error", statusCode: "UNKNOWN_ERROR" };
       }
-      if (cancelResponse) {
-        return { type: "success", paymentData: null };
-      }
+      // TODO: go to polling state if we failed to cancel on the backend (once backend supports canceling these)
+      // (for now just fall through)
+      void cancelResponse;
     }
 
-    // the user canceled the gpay sheet and also we successfully canceled the PRs, so we can fall back to the normal flow
+    // the user canceled the gpay sheet and also we successfully canceled the PRs, so we can safely do nothing
     if (statusCode === "CANCELED") {
       return { type: "canceled" };
     }
