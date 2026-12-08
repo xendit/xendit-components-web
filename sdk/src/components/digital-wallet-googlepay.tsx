@@ -172,16 +172,14 @@ export const DigitalWalletGooglepay: FunctionComponent<Props> = (props) => {
       }
 
       case "success": {
-        let targetChannel: XenditPaymentChannel | null;
+        let targetChannel: XenditPaymentChannel;
         if (googlepayResult.paymentData) {
           // this is the channel the user used
           targetChannel = findTargetChannel(googlepayResult.paymentData);
         } else {
-          // something went wrong, we have to submit because there might have been a payment
-          // but we don't know the channel
-          targetChannel = null;
+          // TODO: go to polling state but we don't know what the channel is
+          return;
         }
-        assert(targetChannel);
 
         let channelProperties: ChannelProperties = {};
         const useFakeSubmissionFlow = targetChannel.channelCode !== "CARDS";
@@ -415,7 +413,7 @@ async function googlepayAsync(
       }
     }
 
-    // the user canceled the gpay sheet and also we successfully canceled the PRs, so we can fall back to the normal flow
+    // the user canceled the gpay sheet and also we successfully canceled the PRs, so we can safely do nothing
     if (statusCode === "CANCELED") {
       return { type: "canceled" };
     }
