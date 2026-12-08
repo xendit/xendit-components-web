@@ -1,5 +1,11 @@
 import { FunctionComponent } from "preact";
-import { useCallback, useLayoutEffect, useMemo, useRef } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "preact/hooks";
 import {
   useBusiness,
   useChannels,
@@ -204,8 +210,9 @@ export const DigitalWalletGooglepay: FunctionComponent<Props> = (props) => {
     }
   }, [allowedChannelCodes, business, digitalWalletsGooglePay, sdk, session, t]);
 
-  // call onready if the googlepay sdk is ready
-  useLayoutEffect(() => {
+  // call onready once the button can be rendered
+  // not useLayoutEffect because this is synchronous, and firing onReady before the element is attached would lose the ready event.
+  useEffect(() => {
     if (!paymentsClient.current) {
       return;
     }
@@ -216,38 +223,9 @@ export const DigitalWalletGooglepay: FunctionComponent<Props> = (props) => {
       return;
     }
 
-    paymentsClient.current
-      .isReadyToPay({
-        apiVersion: 2,
-        apiVersionMinor: 0,
-        allowedPaymentMethods: digitalWalletsGooglePay.allowed_payment_methods
-          .filter((method) => {
-            return allowedChannelCodes.includes(method.channel_code);
-          })
-          .map((method) => {
-            return method.payment_method_specification;
-          }),
-      })
-      .then(function (response) {
-        if (!response.result) {
-          return;
-        }
-
-        if (didCallReady.current) return;
-        didCallReady.current = true;
-        onReady();
-      })
-      .catch(function (err) {
-        console.error(
-          "XenditComponents: Error when checking if Google Pay is ready",
-          err,
-        );
-      });
-  }, [
-    allowedChannelCodes,
-    digitalWalletsGooglePay.allowed_payment_methods,
-    onReady,
-  ]);
+    didCallReady.current = true;
+    onReady();
+  }, [allowedChannelCodes, onReady]);
 
   // create the button
   useLayoutEffect(() => {
