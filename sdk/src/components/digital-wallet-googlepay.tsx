@@ -1,5 +1,11 @@
 import { FunctionComponent } from "preact";
-import { useCallback, useLayoutEffect, useMemo, useRef } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "preact/hooks";
 import {
   useBusiness,
   useChannels,
@@ -172,16 +178,14 @@ export const DigitalWalletGooglepay: FunctionComponent<Props> = (props) => {
       }
 
       case "success": {
-        let targetChannel: XenditPaymentChannel | null;
+        let targetChannel: XenditPaymentChannel;
         if (googlepayResult.paymentData) {
           // this is the channel the user used
           targetChannel = findTargetChannel(googlepayResult.paymentData);
         } else {
-          // something went wrong, we have to submit because there might have been a payment
-          // but we don't know the channel
-          targetChannel = null;
+          // TODO: go to polling state but we don't know what the channel is
+          return;
         }
-        assert(targetChannel);
 
         let channelProperties: ChannelProperties = {};
         const useFakeSubmissionFlow = targetChannel.channelCode !== "CARDS";
@@ -204,8 +208,9 @@ export const DigitalWalletGooglepay: FunctionComponent<Props> = (props) => {
     }
   }, [allowedChannelCodes, business, digitalWalletsGooglePay, sdk, session, t]);
 
-  // call onready if the googlepay sdk is ready
-  useLayoutEffect(() => {
+  // call onready once the button can be rendered
+  // not useLayoutEffect because this is synchronous, and firing onReady before the element is attached would lose the ready event.
+  useEffect(() => {
     if (!paymentsClient.current) {
       return;
     }
@@ -216,38 +221,9 @@ export const DigitalWalletGooglepay: FunctionComponent<Props> = (props) => {
       return;
     }
 
-    paymentsClient.current
-      .isReadyToPay({
-        apiVersion: 2,
-        apiVersionMinor: 0,
-        allowedPaymentMethods: digitalWalletsGooglePay.allowed_payment_methods
-          .filter((method) => {
-            return allowedChannelCodes.includes(method.channel_code);
-          })
-          .map((method) => {
-            return method.payment_method_specification;
-          }),
-      })
-      .then(function (response) {
-        if (!response.result) {
-          return;
-        }
-
-        if (didCallReady.current) return;
-        didCallReady.current = true;
-        onReady();
-      })
-      .catch(function (err) {
-        console.error(
-          "XenditComponents: Error when checking if Google Pay is ready",
-          err,
-        );
-      });
-  }, [
-    allowedChannelCodes,
-    digitalWalletsGooglePay.allowed_payment_methods,
-    onReady,
-  ]);
+    didCallReady.current = true;
+    onReady();
+  }, [allowedChannelCodes, onReady]);
 
   // create the button
   useLayoutEffect(() => {
@@ -405,23 +381,17 @@ async function googlepayAsync(
       TelemetryEvents.DigitalWalletClose(false, statusCode),
     );
 
-    // cancel the PRs created by googlepayGetConfigWrapper
-    // We don't know if the request was sent or not, so try to cancel.
-    // If the cancel endpoint returns a poll response, the payment succeeded or is pending.
     if (needsCancel) {
-      let cancelResponse;
       try {
-        cancelResponse = await googlepayCancelWrapper(sdk);
+        // ignore response for now
+        await googlepayCancelWrapper(sdk);
       } catch (err) {
         console.error("Failed to cancel googlepay", err);
         return { type: "error", statusCode: "UNKNOWN_ERROR" };
       }
-      if (cancelResponse) {
-        return { type: "success", paymentData: null };
-      }
     }
 
-    // the user canceled the gpay sheet and also we successfully canceled the PRs, so we can fall back to the normal flow
+    // the user canceled the gpay sheet and also we successfully canceled the PRs, so we can safely do nothing
     if (statusCode === "CANCELED") {
       return { type: "canceled" };
     }
