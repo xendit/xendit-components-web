@@ -1,3 +1,9 @@
+# 0.0.47
+
+### Bug Fixes
+
+- Fixed Google Pay bugs
+
 # 0.0.46
 
 ### Bug Fixes
