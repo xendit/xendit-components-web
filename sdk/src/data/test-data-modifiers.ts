@@ -4,6 +4,11 @@ import {
   MockActionTypeSingle,
 } from "../backend-types/channel";
 import { BffPollResponse } from "../backend-types/common";
+import {
+  BffCustomer,
+  CreatePaymentRequestCustomer,
+  CustomerDetails,
+} from "../backend-types/customer";
 import { BffDigitalWallets } from "../backend-types/digital-wallets";
 import {
   BffAction,
@@ -201,10 +206,34 @@ export function withPaymentEntityStatus<
   };
 }
 
+function makeTestCustomer(
+  payload: CreatePaymentRequestCustomer | CustomerDetails,
+): BffCustomer {
+  const full = payload as Partial<CreatePaymentRequestCustomer>;
+  const legacy = payload as Partial<CustomerDetails>;
+  const detail = full.individual_detail;
+  return {
+    id: `cust-${randomUUID()}`,
+    type: "INDIVIDUAL",
+    individual_detail: {
+      given_names: detail?.given_names ?? legacy.given_names ?? "",
+      surname: detail?.surname ?? null,
+    },
+    business_detail: null,
+    email: full.email ?? null,
+    phone_number: full.phone_number ?? null,
+    mobile_number: null,
+  };
+}
+
 export function makeTestPaymentRequest(
   channelCode: string,
   mockActionType: MockActionType | undefined,
+  customer?: CreatePaymentRequestCustomer | CustomerDetails,
 ): BffPaymentRequest {
+  const customerField = customer
+    ? { customer: makeTestCustomer(customer) }
+    : {};
   if (mockActionType === "PENDING") {
     return {
       payment_request_id: `pr-${randomUUID()}`,
@@ -212,6 +241,7 @@ export function makeTestPaymentRequest(
       channel_code: channelCode,
       actions: [],
       session_token_request_id: randomUUID(),
+      ...customerField,
     };
   } else if (mockActionType) {
     return {
@@ -220,6 +250,7 @@ export function makeTestPaymentRequest(
       channel_code: channelCode,
       actions: makeMockActions(mockActionType),
       session_token_request_id: randomUUID(),
+      ...customerField,
     };
   } else {
     return {
@@ -228,6 +259,7 @@ export function makeTestPaymentRequest(
       channel_code: channelCode,
       actions: [],
       session_token_request_id: randomUUID(),
+      ...customerField,
     };
   }
 }
