@@ -96,6 +96,20 @@ export function makeTestBffData(): BffResponse {
                 "https://assets.xendit.co/payment-session/logos/JCB.svg",
             },
           ],
+          brands_enforced: [
+            {
+              name: "VISA",
+            },
+            {
+              name: "MASTERCARD",
+            },
+            {
+              name: "JCB",
+            },
+            {
+              name: "MAESTRO",
+            },
+          ],
         },
         form: [
           {
