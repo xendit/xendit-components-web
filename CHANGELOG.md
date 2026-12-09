@@ -1,5 +1,9 @@
 # 0.0.47
 
+### Notable
+
+No longer call Google Pay `isReadyToPay` before showing Google Pay button
+
 ### Bug Fixes
 
 - Fixed Google Pay bugs
