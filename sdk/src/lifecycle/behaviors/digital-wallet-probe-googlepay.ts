@@ -243,14 +243,9 @@ async function googlepayProbeAsync(
       TelemetryEvents.DigitalWalletClose(false, statusCode),
     );
 
-    // need to be VERY CAREFUL here or there will be doublepayment
-    // We don't know if the request was sent or not, so try to cancel.
-    // If the cancel endpoint returns a poll response, the payment succeeded or is pending.
     try {
-      const cancelResponse = await googlepayCancelWrapper(sdk, abortSignal);
-      if (cancelResponse) {
-        return { type: "success" };
-      }
+      // ignore response for now, since cancel isn't possible yet
+      await googlepayCancelWrapper(sdk, abortSignal);
     } catch (err) {
       console.error("Failed to cancel googlepay", err);
       return { type: "error", statusCode: "UNKNOWN_ERROR" };
