@@ -27,7 +27,7 @@ export const fetchSessionData = endpoint<
       params.token_request_id = tokenRequestId;
     }
     if (showSavedPaymentMethods) {
-      params.show_saved_payment_methods = "1";
+      params.show_saved_payment_methods = "true";
     }
     return new URLSearchParams(params);
   },
