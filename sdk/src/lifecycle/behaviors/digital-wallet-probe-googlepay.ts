@@ -206,6 +206,10 @@ async function googlepayProbeAsync(
           (method) => method.payment_method_specification,
         ),
       existingPaymentMethodRequired: true,
+      // @ts-expect-error transactionInfo.countryCode is undocumented but required for isReadyToPay to work with ewallets when existingPaymentMethodRequired is true
+      transactionInfo: {
+        countryCode: session.country,
+      },
     });
   } catch {
     return { type: "error", statusCode: "UNKNOWN_ERROR" };
