@@ -8,7 +8,10 @@ import { BffCardDetails } from "./backend-types/card-details";
 import { buildEndpointUrl, endpoint } from "./networking";
 import { ParsedSdkKey } from "./utils";
 import { BffPaymentOptions } from "./backend-types/payment-options";
-import { CustomerDetails } from "./backend-types/customer";
+import {
+  CreatePaymentRequestCustomer,
+  CustomerDetails,
+} from "./backend-types/customer";
 import { BffDigitalWallets } from "./backend-types/digital-wallets";
 
 /**
@@ -46,7 +49,7 @@ type CreatePaymentRequestRequestBody = {
   session_id: string;
   channel_code: string;
   channel_properties: ChannelProperties;
-  customer?: CustomerDetails;
+  customer?: CreatePaymentRequestCustomer | CustomerDetails;
   save_payment_method?: boolean;
 };
 /**
