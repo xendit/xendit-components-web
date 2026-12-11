@@ -1570,6 +1570,12 @@ export function makeTestBffData(): BffResponse {
     },
     experiments: {},
     settings: {
+      customer_fields: {
+        full_name: "REQUIRED",
+        email: "OPTIONAL",
+        phone_number: "OPTIONAL",
+        shipping_address: "REQUIRED",
+      },
       branding: {
         brand_colour: "#000000",
       },
