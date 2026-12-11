@@ -146,6 +146,7 @@ if (savedKey) {
     enableDigitalWalletProbe: {
       digitalWallet: "GOOGLE_PAY",
       channels: ["MOCK_GOOGLE_PAY_EWALLET"],
+      // channels: ["TOUCHNGO"],
     },
     // preloadLocale: "id",
   });

@@ -1,3 +1,9 @@
+# 0.0.48
+
+### Bug Fixes
+
+- Fixed Google Pay `isReadyToPay` check by passing the country code
+
 # 0.0.47
 
 ### Notable
