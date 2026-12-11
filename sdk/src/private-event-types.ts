@@ -1,4 +1,5 @@
 import { BffPollResponse } from "./backend-types/common";
+import type { CustomerDetailsValues } from "./customer-fields";
 import {
   ChannelComponentData,
   UpdatableWorldState,
@@ -35,6 +36,21 @@ export class InternalUpdateChannelComponentData extends Event {
     public data: Partial<ChannelComponentData>,
   ) {
     super(InternalUpdateChannelComponentData.type, { bubbles: false });
+  }
+}
+
+/**
+ * @internal
+ * Event fired when the user changes a value in the customer details form.
+ *
+ * Fire this on the sdk instance.
+ * ! Don't fire this from within a react render
+ */
+export class InternalUpdateCustomerDetailsValues extends Event {
+  static type = "xendit-update-customer-details-values" as const;
+
+  constructor(public values: CustomerDetailsValues) {
+    super(InternalUpdateCustomerDetailsValues.type, { bubbles: false });
   }
 }
 
