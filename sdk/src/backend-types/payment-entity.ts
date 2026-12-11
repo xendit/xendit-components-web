@@ -1,3 +1,4 @@
+import { BffCustomer } from "./customer";
 import { Instructions } from "./instructions";
 
 export type BffAction =
@@ -102,6 +103,10 @@ export type BffPaymentRequest = {
    * Only returned when the payment request is created, not on polling
    */
   session_token_request_id?: string;
+  /**
+   * Only returned when the payment request is created, not on polling
+   */
+  customer?: BffCustomer | null;
 };
 
 export enum BffPaymentEntityType {

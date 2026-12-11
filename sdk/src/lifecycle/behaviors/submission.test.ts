@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SubmissionBehavior } from "./submission";
 import { BlackboardType } from "../behavior-tree";
-import { InternalBehaviorTreeUpdateEvent } from "../../private-event-types";
-import { createPaymentRequest } from "../../api";
+import {
+  InternalBehaviorTreeUpdateEvent,
+  InternalUpdateWorldState,
+} from "../../private-event-types";
+import { createPaymentRequest, createPaymentToken } from "../../api";
 import { NetworkError } from "../../networking";
 import { CustomerDetailsValues } from "../../customer-fields";
 import { EMPTY_CUSTOMER_DETAILS_VALUES } from "../../customer-fields";
@@ -22,6 +25,7 @@ const formValues: CustomerDetailsValues = {
 };
 
 type Overrides = {
+  mock?: boolean;
   sessionMode?: string;
   sessionType?: string;
   customer?: unknown;
@@ -34,7 +38,7 @@ type Overrides = {
 
 function buildBlackboard(events: Event[], o: Overrides = {}): BlackboardType {
   return {
-    mock: false,
+    mock: o.mock ?? false,
     sdkKey: { sessionAuthKey: "session-key" },
     submissionRequested: o.submissionRequested ?? "normal",
     world: {
@@ -89,6 +93,7 @@ const ACTIVE_CONFIG = { full_name: "REQUIRED", email: "OPTIONAL" };
 
 beforeEach(() => {
   createPaymentRequestMock.mockReset();
+  vi.mocked(createPaymentToken).mockReset();
 });
 
 describe("submission customer payload source (requirements 5.13, 5.14)", () => {
@@ -239,5 +244,126 @@ describe("submission failure (requirement 8.2)", () => {
     });
 
     expect(bb.customerDetailsFormValues).toEqual(valuesBefore);
+  });
+});
+
+describe("submission stored customer (requirements 13.1, 13.3, 13.5, 13.7)", () => {
+  const responseCustomer = {
+    id: "cust-1",
+    type: "INDIVIDUAL",
+    email: "ada@example.com",
+    mobile_number: null,
+    phone_number: null,
+    business_detail: null,
+    individual_detail: { given_names: "Ada", surname: "Lovelace" },
+  };
+
+  function worldUpdates(events: Event[]) {
+    return events
+      .filter(
+        (e): e is InternalUpdateWorldState =>
+          e instanceof InternalUpdateWorldState,
+      )
+      .map((e) => e.data);
+  }
+
+  async function submitWithResponse(
+    response: unknown,
+    o: Overrides = {},
+    mutate?: (bb: BlackboardType) => void,
+  ) {
+    const events: Event[] = [];
+    const bb = buildBlackboard(events, o);
+    mutate?.(bb);
+    if (o.sessionType === "SAVE") {
+      vi.mocked(createPaymentToken).mockResolvedValueOnce(response as never);
+    } else {
+      createPaymentRequestMock.mockResolvedValueOnce(response as never);
+    }
+    new SubmissionBehavior(bb).enter();
+    await vi.waitFor(() => {
+      expect(worldUpdates(events)).toHaveLength(1);
+    });
+    return worldUpdates(events)[0];
+  }
+
+  it("passes the response customer in the same world update as the payment entity", async () => {
+    const update = await submitWithResponse({
+      ...pendingResponse,
+      customer: responseCustomer,
+    });
+    expect(update.customer).toEqual(responseCustomer);
+    expect(update.paymentEntity).toBeDefined();
+    expect(update.sessionTokenRequestId).toBe("str-1");
+  });
+
+  it("passes the response customer when the form was not used", async () => {
+    const update = await submitWithResponse(
+      { ...pendingResponse, customer: responseCustomer },
+      { sessionMode: "COMPONENTS" },
+    );
+    expect(update.customer).toEqual(responseCustomer);
+  });
+
+  it("passes no customer when the response has no customer property", async () => {
+    const update = await submitWithResponse(pendingResponse);
+    expect(update.customer).toBeUndefined();
+  });
+
+  it("maps a null response customer to undefined", async () => {
+    const update = await submitWithResponse({
+      ...pendingResponse,
+      customer: null,
+    });
+    expect(update.customer).toBeUndefined();
+  });
+
+  it("passes no customer for payment tokens", async () => {
+    const update = await submitWithResponse(
+      {
+        payment_token_id: "pt-1",
+        status: "REQUIRES_ACTION",
+        channel_code: "MOCK_CHANNEL",
+        actions: [],
+        customer: responseCustomer,
+      },
+      { sessionType: "SAVE" },
+    );
+    expect(update.customer).toBeUndefined();
+  });
+
+  it("builds a mock customer from the submitted payload in mock mode", async () => {
+    const update = await submitWithResponse(undefined, {
+      customerFields: ACTIVE_CONFIG,
+      mock: true,
+    });
+    expect(createPaymentRequestMock).not.toHaveBeenCalled();
+    expect(update.customer).toMatchObject({
+      type: "INDIVIDUAL",
+      individual_detail: { given_names: "Ada", surname: "Lovelace" },
+      email: "ada@example.com",
+      phone_number: null,
+    });
+    expect(update.customer?.id).toMatch(/^cust-/);
+  });
+
+  it("builds a mock customer from the legacy payload in mock mode", async () => {
+    const update = await submitWithResponse(undefined, {
+      customerFields: { full_name: "OFF" },
+      requiresCustomerDetails: true,
+      channelDataCustomerDetails: { given_names: "Legacy Name" },
+      mock: true,
+    });
+    expect(update.customer).toMatchObject({
+      individual_detail: { given_names: "Legacy Name" },
+    });
+  });
+
+  it("returns no mock customer when no payload was sent", async () => {
+    const update = await submitWithResponse(undefined, {
+      sessionMode: "COMPONENTS",
+      mock: true,
+    });
+    expect(update.customer).toBeUndefined();
   });
 });
