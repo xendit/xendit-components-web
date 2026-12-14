@@ -7,7 +7,11 @@ import type { BffSessionMode } from "./backend-types/session";
 import type { CreatePaymentRequestCustomer } from "./backend-types/customer";
 import type { LocaleKey, LocalizedString } from "./localization";
 import { getLoadedLibphonenumber } from "./libphonenumber-loader";
-import { validateEmail, validatePhoneNumber } from "./validation";
+import {
+  validateEmail,
+  validatePhoneNumber,
+  validatePostalCode,
+} from "./validation";
 
 export type CustomerFieldsConfig = {
   full_name: BffCustomerFieldMode;
@@ -224,6 +228,34 @@ export function buildCustomerFieldPlan(input: {
   return { active: true, groups };
 }
 
+/** Codes returned by libphonenumber's getCountries() that are not ISO 3166-1 alpha-2 */
+export const NON_ISO_COUNTRY_CODES: ReadonlySet<string> = new Set([
+  "AC",
+  "TA",
+  "XK",
+]);
+
+let isoCountryCodes: ReadonlySet<string> | undefined;
+
+export function getIsoCountryCodes(): ReadonlySet<string> {
+  if (!isoCountryCodes) {
+    isoCountryCodes = new Set(
+      getLoadedLibphonenumber()
+        .getCountries()
+        .filter((code) => !NON_ISO_COUNTRY_CODES.has(code)),
+    );
+  }
+  return isoCountryCodes;
+}
+
+export function validateCountryCode(
+  value: string,
+): LocaleKey | LocalizedString | undefined {
+  return getIsoCountryCodes().has(value)
+    ? undefined
+    : { localeKey: "validation.generic_invalid" };
+}
+
 export function validateCustomerField(
   key: CustomerFieldKey,
   value: string,
@@ -238,6 +270,10 @@ export function validateCustomerField(
       return validateEmail(trimmed);
     case "phone_number":
       return validatePhoneNumber(trimmed);
+    case "postal_code":
+      return validatePostalCode(trimmed);
+    case "country":
+      return validateCountryCode(trimmed);
     default:
       return undefined;
   }
