@@ -320,8 +320,10 @@ export function mapCustomerDetailsToPayload(
 
   if (![...rendered].some((key) => get(key).length > 0)) return undefined;
 
+  const givenNames = get("given_names");
+  if (!givenNames) return undefined;
   const customer: CreatePaymentRequestCustomer = {
-    individual_detail: { given_names: get("given_names") },
+    individual_detail: { given_names: givenNames },
   };
 
   if (rendered.has("surname") && get("surname")) {
