@@ -179,6 +179,7 @@ export function buildCustomerFieldPlan(input: {
   });
 
   const groups: CustomerFieldPlanGroup[] = [
+    // name should be rendered by default regardless of its config, since it is required in customer object.
     {
       groupKey: "name",
       fields: [
