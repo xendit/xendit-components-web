@@ -13,6 +13,12 @@ export const TextField: FunctionComponent<FieldProps> = (props) => {
 
   const [value, setValue] = useState(field.initial_value ?? "");
 
+  // `readOnly` rather than `disabled`: channel properties are read with FormData,
+  // which skips disabled inputs, so a disabled field would drop its initial value.
+  // A read-only input is still focusable, so also take it out of the tab order,
+  // block mouse focus (see styles.css), and announce it as disabled.
+  const readOnly = Boolean(field.disabled);
+
   function handleChange(event: TargetedEvent<HTMLInputElement>): void {
     setValue(event.currentTarget.value);
     onChange();
@@ -32,6 +38,9 @@ export const TextField: FunctionComponent<FieldProps> = (props) => {
       placeholder={field.placeholder}
       className={`xendit-form-field-inner xendit-text-14`}
       value={value}
+      readOnly={readOnly}
+      tabIndex={readOnly ? -1 : undefined}
+      aria-disabled={readOnly ? true : undefined}
       onBlur={handleBlur}
       onChange={handleChange}
       {...inputAttributesFor(field)}

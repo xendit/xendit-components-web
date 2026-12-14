@@ -449,6 +449,19 @@ xendit-channel-picker[inert] {
   appearance: none;
 }
 
+.xendit-channel-form-field input.xendit-form-field-inner[readonly] {
+  background: var(--xendit-color-disabled);
+  color: var(--xendit-color-text-secondary);
+  cursor: default;
+  caret-color: transparent;
+  pointer-events: none;
+}
+
+.xendit-channel-form-field input.xendit-form-field-inner[readonly]:focus {
+  border-color: var(--xendit-color-border);
+  box-shadow: none;
+}
+
 .xendit-channel-form-field.field-radius-tl-0 .xendit-form-field-inner {
   border-top-left-radius: 0;
 }
