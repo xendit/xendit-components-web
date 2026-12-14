@@ -14,6 +14,7 @@ import {
   CustomerFieldPlanField,
   CustomerFieldPlanGroup,
   EMPTY_CUSTOMER_DETAILS_VALUES,
+  getIsoCountryCodes,
   validateCustomerField,
 } from "../customer-fields";
 import { getLocalizedErrorMessage, LocaleKey } from "../localization";
@@ -192,6 +193,11 @@ export const CustomerDetailsForm = forwardRef<CustomerDetailsFormHandle, Props>(
                     handleFieldChanged(isInitial);
                   }}
                   invalid={errors[index] !== null}
+                  allowedCountryCodes={
+                    group.fields[index].key === "country"
+                      ? getIsoCountryCodes()
+                      : undefined
+                  }
                 />
               );
             })}
