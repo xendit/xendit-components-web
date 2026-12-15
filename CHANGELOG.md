@@ -4,7 +4,9 @@
 
 Added support for collecting customer details
 
-Payer name input is pre-filled when session has customer
+### Bug Fixes
+
+Form fields marked as disabled by the server are now pre-filled and read-only
 
 # 0.0.48
 
