@@ -50,6 +50,12 @@ import { internal } from "../internal";
 import { DigitalWalletProbeGooglePayBehavior } from "./behaviors/digital-wallet-probe-googlepay";
 import { SubmissionFakeBehavior } from "./behaviors/submission-fake";
 import { SubmissionWrapperBehavior } from "./behaviors/submission-wrapper";
+import {
+  allCustomerFieldsValid,
+  buildCustomerFieldPlan,
+  CustomerDetailsValues,
+  parseCustomerFieldsConfig,
+} from "../customer-fields";
 
 export type SdkStatus = "ACTIVE" | "LOADING" | "FATAL_ERROR";
 
@@ -77,6 +83,8 @@ export type BlackboardType = {
   channelProperties: ChannelProperties | null;
   channelData: ChannelComponentData | null;
   channelIsDigitalWallet: boolean;
+  // current values of the customer details form component
+  customerDetailsFormValues: CustomerDetailsValues;
 
   // trigger this submission error on submission enter
   instantSubmissionError: SubmissionError | null;
@@ -200,13 +208,30 @@ export function behaviorTreeForForm(bb: BlackboardType) {
     bb.channelProperties,
     bb.channelData,
   );
-  const requiresCustomerDetails =
-    bb.channel.requires_customer_details && !bb.world.customer;
-  let customerDetailsValid = true;
-  if (requiresCustomerDetails) {
-    // for now we only require given names for customer details
-    customerDetailsValid =
-      bb.channelData?.customerDetails?.given_names?.trim().length !== 0;
+  const customerDetailsPlan = buildCustomerFieldPlan({
+    sessionMode: bb.world.session.mode,
+    hasCustomer: !!bb.world.customer,
+    config: parseCustomerFieldsConfig(bb.world.settings?.customer_fields),
+    channelRequiresCustomerDetails: !!bb.channel.requires_customer_details,
+    values: bb.customerDetailsFormValues,
+  });
+
+  let customerDetailsValid: boolean;
+  if (customerDetailsPlan.active) {
+    customerDetailsValid = allCustomerFieldsValid(
+      customerDetailsPlan,
+      bb.customerDetailsFormValues,
+    );
+  } else {
+    // legacy check
+    const requiresCustomerDetails =
+      bb.channel.requires_customer_details && !bb.world.customer;
+    customerDetailsValid = true;
+    if (requiresCustomerDetails) {
+      // for now we only require given names for customer details
+      customerDetailsValid =
+        bb.channelData?.customerDetails?.given_names?.trim().length !== 0;
+    }
   }
 
   const validityBehavior =

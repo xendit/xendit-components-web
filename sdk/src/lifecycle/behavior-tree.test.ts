@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { behaviorTreeForSdk, BlackboardType } from "./behavior-tree";
 import { parseSdkKey } from "../utils";
+import { EMPTY_CUSTOMER_DETAILS_VALUES } from "../customer-fields";
 import { makeTestBffData } from "../data/test-data";
 import { BffSessionStatus } from "../backend-types/session";
 import { BehaviorNode, flattenBehaviors } from "./behavior-tree-runner";
@@ -76,6 +77,7 @@ const mockBlackboard: BlackboardType & { world: object } = {
     customerDetails: null,
   },
   channelIsDigitalWallet: false,
+  customerDetailsFormValues: { ...EMPTY_CUSTOMER_DETAILS_VALUES },
   instantSubmissionError: null,
   dispatchEvent: () => {
     throw new Error("Should not be called in this test");

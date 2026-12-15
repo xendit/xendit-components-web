@@ -22,6 +22,7 @@ import {
   XenditSessionPendingEvent,
   XenditSessionNotPendingEvent,
   XenditWillSavePaymentMethodEvent,
+  XenditCustomerDetailsChangedEvent,
 } from "./public-event-types";
 import {
   XenditSdkOptions as XenditComponentsOptions,
@@ -77,6 +78,7 @@ import {
   InternalNeedsRerenderEvent,
   InternalScheduleMockUpdateEvent,
   InternalUpdateChannelComponentData,
+  InternalUpdateCustomerDetailsValues,
   InternalUpdateWorldState,
 } from "./private-event-types";
 import {
@@ -126,6 +128,17 @@ import { SessionActiveBehavior } from "./lifecycle/behaviors/session-active";
 import { ChannelValidBehavior } from "./lifecycle/behaviors/channel-valid";
 import { SessionFailedBehavior } from "./lifecycle/behaviors/session-failed";
 import { CustomerDetailsFormHandle } from "./components/customer-form";
+import {
+  CustomerDetailsForm,
+  CustomerDetailsFormHandle as CustomerDetailsFormComponentHandle,
+} from "./components/customer-details-form";
+import {
+  buildCustomerFieldPlan,
+  CustomerDetailsValues,
+  EMPTY_CUSTOMER_DETAILS_VALUES,
+  isCustomerDetailsFormActive,
+  parseCustomerFieldsConfig,
+} from "./customer-fields";
 import { getTelemetry, SessionTelemetry } from "./telemetry";
 import { TelemetryEvents } from "./telemetry-events";
 import { NetworkError } from "./networking";
@@ -248,6 +261,11 @@ export class XenditComponents extends EventTarget {
       channelPicker: HTMLElement | null;
       channelPickerOptions: XenditChannelPickerOptions | null;
       paymentChannels: Map<string, CachedChannelComponent>;
+      customerDetailsForm: {
+        element: HTMLElement;
+        ref: RefObject<CustomerDetailsFormComponentHandle | null>;
+        values: CustomerDetailsValues;
+      } | null;
       actionContainer: HTMLElement | null;
       actionContainerDestroyTimer: ReturnType<typeof setTimeout> | null;
       actionInstructionsContainer: HTMLElement | null;
@@ -341,6 +359,7 @@ export class XenditComponents extends EventTarget {
         channelPicker: null,
         channelPickerOptions: null,
         paymentChannels: new Map(),
+        customerDetailsForm: null,
         actionContainer: null,
         actionContainerDestroyTimer: null,
         actionInstructionsContainer: null,
@@ -360,6 +379,7 @@ export class XenditComponents extends EventTarget {
         channelProperties: null,
         channelData: null,
         channelIsDigitalWallet: false,
+        customerDetailsFormValues: { ...EMPTY_CUSTOMER_DETAILS_VALUES },
         instantSubmissionError: null,
         dispatchEvent: this.dispatchEvent.bind(this),
         world: null,
@@ -401,6 +421,10 @@ export class XenditComponents extends EventTarget {
     (this as EventTarget).addEventListener(
       InternalUpdateChannelComponentData.type,
       this.onUpdateChannelComponentData.bind(this),
+    );
+    (this as EventTarget).addEventListener(
+      InternalUpdateCustomerDetailsValues.type,
+      this.onUpdateCustomerDetailsValues.bind(this),
     );
     (this as EventTarget).addEventListener(
       InternalBehaviorTreeUpdateEvent.type,
@@ -691,6 +715,25 @@ export class XenditComponents extends EventTarget {
 
   /**
    * @internal
+   * Stores customer details form values, updates behavior tree, rerenders and fires the public event.
+   */
+  private onUpdateCustomerDetailsValues(event: Event) {
+    const component = this[internal].liveComponents.customerDetailsForm;
+    if (!component) {
+      return;
+    }
+
+    const values = (event as InternalUpdateCustomerDetailsValues).values;
+    component.values = values;
+    this.behaviorTreeUpdate();
+    this.rerenderAllComponents();
+    this.dispatchEvent(
+      new XenditCustomerDetailsChangedEvent({ ...component.values }),
+    );
+  }
+
+  /**
+   * @internal
    * Updates the behavior tree with the latest world state and component state.
    */
   private behaviorTreeUpdate(): void {
@@ -702,6 +745,8 @@ export class XenditComponents extends EventTarget {
 
     bb.world = this[internal].worldState;
     bb.currentChannelCode = this[internal].currentChannelCode;
+    bb.customerDetailsFormValues = this[internal].liveComponents
+      .customerDetailsForm?.values ?? { ...EMPTY_CUSTOMER_DETAILS_VALUES };
 
     if (this[internal].currentDigitalWalletSubmission) {
       // populate data for digital wallet submission
@@ -778,6 +823,7 @@ export class XenditComponents extends EventTarget {
   private rerenderAllComponents() {
     // re-render live components
     this.renderChannelPicker();
+    this.renderCustomerDetailsForm();
     for (const channelCode of this[
       internal
     ].liveComponents.paymentChannels.keys()) {
@@ -829,6 +875,21 @@ export class XenditComponents extends EventTarget {
   getSettings(): XenditSettings | null {
     this.assertInitialized();
     return bffSettingsToPublic(this[internal].worldState.settings);
+  }
+
+  /**
+   * @internal
+   * True iff the customer details form renders at least one field for this session.
+   * Independent of the selected channel.
+   */
+  isCustomerDetailsFormRequired(): boolean {
+    this.assertInitialized();
+    const world = this[internal].worldState;
+    return isCustomerDetailsFormActive({
+      sessionMode: world.session.mode,
+      hasCustomer: !!world.customer,
+      config: parseCustomerFieldsConfig(world.settings?.customer_fields),
+    });
   }
 
   /**
@@ -946,6 +1007,81 @@ export class XenditComponents extends EventTarget {
     this.setupUiEventsForChannelPicker(container);
 
     return container;
+  }
+
+  /**
+   * @internal
+   * Creates a UI component for collecting customer details (name, email, phone number and
+   * shipping address), according to the `customer_fields` setting of the session.
+   *
+   * Only sessions in `PAYMENT_LINK` mode collect customer details. For other sessions,
+   * (or when the session already has a customer) the returned element is empty.
+   *
+   * Calling this again destroys the previous customer details form.
+   *
+   * This returns a HTML Element, which you should insert into the DOM.
+   */
+  createCustomerDetailsFormComponent(): HTMLElement {
+    this.assertInitialized();
+
+    const existing = this[internal].liveComponents.customerDetailsForm;
+    if (existing) {
+      this.destroyComponent(existing.element);
+    }
+
+    const element = document.createElement("xendit-customer-details-form");
+    element.setAttribute("translate", "no");
+
+    this[internal].liveComponents.customerDetailsForm = {
+      element,
+      ref: createRef<CustomerDetailsFormComponentHandle>(),
+      values: { ...EMPTY_CUSTOMER_DETAILS_VALUES },
+    };
+
+    this.renderCustomerDetailsForm();
+    this.syncInertAttribute();
+
+    return element;
+  }
+
+  /**
+   * @internal
+   * Render the existing customer details form element
+   */
+  private renderCustomerDetailsForm(): void {
+    this.assertInitialized();
+
+    const component = this[internal].liveComponents.customerDetailsForm;
+    if (!component) return;
+
+    const world = this[internal].worldState;
+    const plan = buildCustomerFieldPlan({
+      sessionMode: world.session.mode,
+      hasCustomer: !!world.customer,
+      config: parseCustomerFieldsConfig(world.settings?.customer_fields),
+      channelRequiresCustomerDetails:
+        !!this[internal].behaviorTree.bb.channel?.requires_customer_details,
+      values: component.values,
+    });
+
+    render(
+      createElement(XenditSessionProvider, {
+        data: world,
+        sdk: this,
+        children: createElement(CustomerDetailsForm, {
+          ref: component.ref,
+          plan,
+          values: component.values,
+          onChange: (values: CustomerDetailsValues) => {
+            // values are stored here so they survive re-renders
+            const live = this[internal].liveComponents.customerDetailsForm;
+            if (live !== component) return;
+            this.dispatchEvent(new InternalUpdateCustomerDetailsValues(values));
+          },
+        }),
+      }),
+      component.element,
+    );
   }
 
   /**
@@ -1350,6 +1486,8 @@ export class XenditComponents extends EventTarget {
     this.behaviorTreeUpdate();
     this.syncInertAttribute();
     this.renderChannelPicker();
+    // the effective First Name mode depends on the current channel
+    this.renderCustomerDetailsForm();
   }
 
   /**
@@ -1389,6 +1527,17 @@ export class XenditComponents extends EventTarget {
         channelPicker.setAttribute("inert", "");
       } else {
         channelPicker.removeAttribute("inert");
+      }
+    }
+
+    // lock the customer details form during submission
+    const customerDetailsForm =
+      this[internal].liveComponents.customerDetailsForm?.element;
+    if (customerDetailsForm) {
+      if (needsInertAttribute) {
+        customerDetailsForm.setAttribute("inert", "");
+      } else {
+        customerDetailsForm.removeAttribute("inert");
       }
     }
   }
@@ -1445,6 +1594,10 @@ export class XenditComponents extends EventTarget {
    * Normally, validation errors on required fields are not shown if the user did not touch them.
    */
   showValidationErrors(): void {
+    this[
+      internal
+    ].liveComponents.customerDetailsForm?.ref.current?.setAllFieldsTouched();
+
     const channelInvalidBehavior = this[internal].behaviorTree.findBehavior(
       ChannelInvalidBehavior,
     );
@@ -1646,6 +1799,13 @@ export class XenditComponents extends EventTarget {
         }
         return;
       }
+    }
+
+    if (
+      this[internal].liveComponents.customerDetailsForm?.element === component
+    ) {
+      this[internal].liveComponents.customerDetailsForm = null;
+      return;
     }
 
     if (this[internal].liveComponents.actionContainer === component) {
@@ -2247,6 +2407,16 @@ export class XenditComponents extends EventTarget {
   addEventListener(
     name: "will-save-payment-method",
     listener: XenditEventListener<XenditWillSavePaymentMethodEvent>,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+
+  /**
+   * @public
+   * Fired whenever a customer details form value changes. Contains all current values.
+   */
+  addEventListener(
+    name: "customer-details-changed",
+    listener: XenditEventListener<XenditCustomerDetailsChangedEvent>,
     options?: boolean | AddEventListenerOptions,
   ): void;
 
