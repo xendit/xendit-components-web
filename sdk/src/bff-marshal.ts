@@ -114,6 +114,7 @@ export function bffCustomerToPublic(
       type: bffCustomer.type,
       email: bffCustomer.email ?? undefined,
       mobileNumber: bffCustomer.mobile_number ?? undefined,
+      phoneNumber: bffCustomer.phone_number ?? undefined,
       individualDetail: {
         givenNames: bffCustomer.individual_detail.given_names ?? undefined,
         surname: bffCustomer.individual_detail.surname ?? undefined,
@@ -128,6 +129,7 @@ export function bffCustomerToPublic(
       type: bffCustomer.type,
       email: bffCustomer.email ?? undefined,
       mobileNumber: bffCustomer.mobile_number ?? undefined,
+      phoneNumber: bffCustomer.phone_number ?? undefined,
       businessDetail: {
         businessName: bffCustomer.business_detail.business_name ?? undefined,
       },

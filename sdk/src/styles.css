@@ -356,7 +356,8 @@ xendit-payment-channel select::placeholder {
 /* Payment channel */
 
 xendit-payment-channel[inert],
-xendit-channel-picker[inert] {
+xendit-channel-picker[inert],
+xendit-customer-details-form[inert] {
   filter: opacity(0.5) grayscale(1);
 }
 
