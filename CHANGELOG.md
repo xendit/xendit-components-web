@@ -1,3 +1,13 @@
+# 0.0.49
+
+### Notable
+
+Added support for collecting customer details
+
+### Bug Fixes
+
+Form fields marked as disabled by the server are now pre-filled and read-only
+
 # 0.0.48
 
 ### Bug Fixes
