@@ -19,3 +19,19 @@ export type BffCustomer = {
 export type CustomerDetails = {
   given_names: string;
 };
+
+export type CreatePaymentRequestCustomer = {
+  individual_detail: {
+    given_names: string;
+    surname?: string;
+  };
+  email?: string;
+  phone_number?: string;
+  addresses?: {
+    country: string;
+    street_line1: string;
+    city: string;
+    province_state: string;
+    postal_code: string;
+  }[];
+};
