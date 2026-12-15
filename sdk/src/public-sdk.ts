@@ -205,7 +205,11 @@ export type WorldState = {
 export type UpdatableWorldState = {
   [
     K in
-      "session" | "paymentEntity" | "sessionTokenRequestId" | "succeededChannel"
+      | "session"
+      | "customer"
+      | "paymentEntity"
+      | "sessionTokenRequestId"
+      | "succeededChannel"
   ]?: WorldState[K] | undefined;
 };
 

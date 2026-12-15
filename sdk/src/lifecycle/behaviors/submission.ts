@@ -39,6 +39,7 @@ import { Behavior } from "../behavior-tree-runner";
 import { NetworkError } from "../../networking";
 import { discardPaymentEntity } from "./utils/discard";
 import {
+  BffCustomer,
   CreatePaymentRequestCustomer,
   CustomerDetails,
 } from "../../backend-types/customer";
@@ -263,7 +264,7 @@ export class SubmissionBehavior implements Behavior {
       customerDetails,
       subscription,
     )
-      .then((paymentEntity: BffPaymentEntity) => {
+      .then(({ paymentEntity, customer }) => {
         // clear abort controller since the request is complete
         this.submission = null;
 
@@ -293,6 +294,7 @@ export class SubmissionBehavior implements Behavior {
         this.bb.dispatchEvent(
           new InternalUpdateWorldState({
             paymentEntity,
+            customer,
             sessionTokenRequestId:
               paymentEntity.entity.session_token_request_id,
           }),
@@ -358,14 +360,21 @@ async function asyncSubmit(
   savePaymentMethod: boolean | undefined,
   customerDetails: CreatePaymentRequestCustomer | CustomerDetails | undefined,
   subscription: BffSubscription | undefined,
-): Promise<BffPaymentEntity> {
+): Promise<{
+  paymentEntity: BffPaymentEntity;
+  customer: BffCustomer | undefined;
+}> {
   let result: BffPaymentToken | BffPaymentRequest;
   if (mock) {
     // mock implementation
     switch (sessionType) {
       case "PAY": {
         await cancellableSleep(MOCK_NETWORK_DELAY_MS, abortController.signal);
-        result = makeTestPaymentRequest(channelCode, mockActionType);
+        result = makeTestPaymentRequest(
+          channelCode,
+          mockActionType,
+          customerDetails,
+        );
         break;
       }
       case "SAVE": {
@@ -377,7 +386,11 @@ async function asyncSubmit(
         assert<BffSubscription>(subscription);
         await cancellableSleep(MOCK_NETWORK_DELAY_MS, abortController.signal);
         if (subscription.require_payment_to_activate) {
-          result = makeTestPaymentRequest(channelCode, mockActionType);
+          result = makeTestPaymentRequest(
+            channelCode,
+            mockActionType,
+            customerDetails,
+          );
         } else {
           result = makeTestPaymentToken(channelCode, mockActionType);
         }
@@ -457,7 +470,11 @@ async function asyncSubmit(
     }
   }
 
-  return toPaymentEntity(result);
+  // payment requests may carry the customer; tokens never do. null -> undefined
+  const customer =
+    "payment_request_id" in result ? (result.customer ?? undefined) : undefined;
+
+  return { paymentEntity: toPaymentEntity(result), customer };
 }
 
 function getMockActionType(bb: BlackboardType) {
