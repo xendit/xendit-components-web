@@ -1,5 +1,13 @@
 # 0.0.48
 
+### Notable
+
+Added support for collecting customer details
+
+Payer name input is pre-filled when session has customer
+
+# 0.0.48
+
 ### Bug Fixes
 
 - Fixed Google Pay `isReadyToPay` check by passing the country code
