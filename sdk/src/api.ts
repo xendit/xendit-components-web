@@ -21,14 +21,20 @@ import { BffDigitalWallets } from "./backend-types/digital-wallets";
 export const fetchSessionData = endpoint<
   BffResponse,
   string,
-  { tokenRequestId: string | null }
+  { tokenRequestId: string | null; showSavedPaymentMethods?: boolean }
 >(
   "GET",
   (sessionAuthKey) => `/api/sessions/${sessionAuthKey}`,
-  ({ tokenRequestId }) =>
-    new URLSearchParams(
-      tokenRequestId ? { token_request_id: tokenRequestId } : {},
-    ),
+  ({ tokenRequestId, showSavedPaymentMethods }) => {
+    const params: Record<string, string> = {};
+    if (tokenRequestId) {
+      params.token_request_id = tokenRequestId;
+    }
+    if (showSavedPaymentMethods) {
+      params.show_saved_payment_methods = "true";
+    }
+    return new URLSearchParams(params);
+  },
 );
 
 type CreatePaymentTokenRequestBody = {
