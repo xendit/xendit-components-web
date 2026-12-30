@@ -1,3 +1,9 @@
+# 0.0.50
+
+### Notable
+
+Added `showSavedPaymentMethods` option to opt in to showing saved payment methods for returning customers. Requires the feature to be enabled in the Xendit Dashboard settings.
+
 # 0.0.49
 
 ### Notable
