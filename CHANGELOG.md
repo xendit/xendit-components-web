@@ -1,3 +1,53 @@
+# 0.0.49
+
+### Notable
+
+Added support for collecting customer details
+
+### Bug Fixes
+
+Form fields marked as disabled by the server are now pre-filled and read-only
+
+# 0.0.48
+
+### Bug Fixes
+
+- Fixed Google Pay `isReadyToPay` check by passing the country code
+
+# 0.0.47
+
+### Notable
+
+No longer call Google Pay `isReadyToPay` before showing Google Pay button
+
+### Bug Fixes
+
+- Fixed Google Pay bugs
+
+# 0.0.46
+
+### Bug Fixes
+
+- Fixed an error on the post-redirect resume flow.
+
+# 0.0.45
+
+### Bug Fixes
+
+- Fixed Google Pay on non-Chrome browsers
+
+# 0.0.44
+
+### Notable
+
+Added option to trigger Google Pay eagarly when submitting with a channel that the user has linked in Google Pay.
+
+Make secure iframe pinning keys easier to rotate without disruption
+
+### Bug Fixes
+
+- Fixed minimum card length validation
+
 # 0.0.43
 
 ### Notable

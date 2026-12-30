@@ -70,28 +70,28 @@ export function isAbortError(error: unknown): error is AbortError {
  */
 export function cancellableSleep(
   ms: number,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     function onAbort() {
-      signal.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", onAbort);
       clearTimeout(timeoutId);
       reject(new AbortError());
     }
 
     const timeoutId = setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", onAbort);
       resolve();
     }, ms * SLEEP_MULTIPLIER);
 
     // already aborted
-    if (signal.aborted) {
+    if (signal?.aborted) {
       onAbort();
       return;
     }
 
     // abort on signal
-    signal.addEventListener("abort", onAbort);
+    signal?.addEventListener("abort", onAbort);
   });
 }
 
@@ -185,18 +185,31 @@ export function findBestAction(
 }
 
 /**
- * Find the paylink action, if it exists and the feature is enabled.
+ * Find the paylink action, if it exists and the feature is enabled. Paylinks are disabled if the current channel code uses gpay probe.
  */
 export function findPaylinkAction(
   sdk: XenditComponents,
   actions: BffAction[],
+  currentChannelCode?: string | null,
 ): BffAction | undefined {
-  if (sdk[internal].options.enablePaylinks) {
-    return actions.find(
-      (a) =>
-        a.type === "REDIRECT_CUSTOMER" && a.descriptor === "WEB_GOOGLE_PAYLINK",
-    );
+  if (!sdk[internal].options.enablePaylinks) return undefined;
+
+  // Block paylinks if the current channel is in enableDigitalWalletProbe.channels
+  const digitalWalletProbeChannels =
+    sdk[internal].options.enableDigitalWalletProbe?.channels;
+  if (
+    currentChannelCode &&
+    digitalWalletProbeChannels?.includes(currentChannelCode)
+  ) {
+    return undefined;
   }
+
+  const paylinkAction = actions.find(
+    (a) =>
+      a.type === "REDIRECT_CUSTOMER" && a.descriptor === "WEB_GOOGLE_PAYLINK",
+  );
+
+  return paylinkAction;
 }
 
 function isAndroidOrIos() {
@@ -327,7 +340,7 @@ export function mergeIgnoringUndefined<T>(
 }
 
 export function usePrevious<T>(value: T) {
-  const ref = useRef<T>(); // Create a ref to store the previous value
+  const ref = useRef<T | undefined>(undefined); // Create a ref to store the previous value
 
   useLayoutEffect(() => {
     ref.current = value; // Update the ref's current value after each render
@@ -626,4 +639,23 @@ export function willSavePaymentMethod(
     default:
       return false;
   }
+}
+
+/**
+ * Return true if a browser is chrome mobile (recent version only - requires navigator.userAgentData)
+ */
+export function isChromeMobileBrowser(): boolean {
+  type UserAgentData =
+    { platform: string; brands: { brand: string }[] } | undefined;
+  const userAgentData = (
+    navigator as unknown as { userAgentData: UserAgentData }
+  ).userAgentData;
+  if (!userAgentData) return false;
+
+  const isAndroid = userAgentData.platform === "Android";
+  const isChrome = userAgentData.brands.some(
+    (brand) => brand.brand === "Google Chrome" || brand.brand === "Chromium",
+  );
+
+  return isAndroid && isChrome;
 }

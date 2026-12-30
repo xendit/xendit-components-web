@@ -36,12 +36,18 @@ const FlagIcon: FunctionComponent<FlagIconProps> = ({
   );
 };
 
-// the country list never changes
-export function useCountriesAsDropdownOptions(): DropdownOption[] {
+/**
+ * @param allowedCountryCodes if given, only these codes are offered. Pass a
+ * stable reference, the options are memoized on it.
+ */
+export function useCountriesAsDropdownOptions(
+  allowedCountryCodes?: ReadonlySet<string>,
+): DropdownOption[] {
   return useMemo(
     () =>
       getLoadedLibphonenumber()
         .getCountries()
+        .filter((code) => !allowedCountryCodes || allowedCountryCodes.has(code))
         .map((countryCode) => {
           const country = new Intl.DisplayNames(["en"], {
             type: "region",
@@ -54,16 +60,17 @@ export function useCountriesAsDropdownOptions(): DropdownOption[] {
           } as DropdownOption;
         })
         .sort((a, b) => a.title.localeCompare(b.title)),
-    [],
+    [allowedCountryCodes],
   );
 }
 
 export const CountryField: FunctionComponent<FieldProps> = (props) => {
-  const { field, onChange } = props;
+  const { field, onChange, allowedCountryCodes } = props;
   const id = formFieldId(field);
   const name = formFieldName(field);
 
-  const countriesAsDropdownOptions = useCountriesAsDropdownOptions();
+  const countriesAsDropdownOptions =
+    useCountriesAsDropdownOptions(allowedCountryCodes);
 
   const [selectedCountry, setSelectedCountry] = useState<
     CountryCode | undefined

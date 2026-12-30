@@ -144,6 +144,11 @@ if (savedKey) {
     resume: savedResume,
     logTelemetryEvents: true,
     showSavedPaymentMethods: true,
+    enableDigitalWalletProbe: {
+      digitalWallet: "GOOGLE_PAY",
+      channels: ["MOCK_GOOGLE_PAY_EWALLET"],
+      // channels: ["TOUCHNGO"],
+    },
     // preloadLocale: "id",
   });
 } else {
@@ -152,6 +157,10 @@ if (savedKey) {
     enablePaylinks: true,
     logTelemetryEvents: true,
     showSavedPaymentMethods: true,
+    enableDigitalWalletProbe: {
+      digitalWallet: "GOOGLE_PAY",
+      channels: ["MOCK_GOOGLE_PAY_EWALLET"],
+    },
   });
 }
 

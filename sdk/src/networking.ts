@@ -194,6 +194,7 @@ export function endpoint(
         "Content-Type": "application/x-www-form-urlencoded",
       },
       signal: abortSignal as AbortSignal | undefined,
+      credentials: "include", // not required for business logic, but improves accuracy of bot detection
     };
 
     // Retry GETs on connection errors since they're safe to repeat.
@@ -207,6 +208,10 @@ export function endpoint(
         throw new Error("Unexpected error response from server");
       }
       throw new NetworkError(errorData);
+    }
+
+    if (response.status === 204) {
+      return undefined;
     }
 
     return response.json();

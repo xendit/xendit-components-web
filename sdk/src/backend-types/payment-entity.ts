@@ -1,3 +1,4 @@
+import { BffCustomer } from "./customer";
 import { Instructions } from "./instructions";
 
 export type BffAction =
@@ -28,12 +29,7 @@ export type BffAction =
     };
 
 export type BffPaymentTokenStatus =
-  | "REQUIRES_ACTION"
-  | "PENDING"
-  | "ACTIVE"
-  | "FAILED"
-  | "EXPIRED"
-  | "CANCELED";
+  "REQUIRES_ACTION" | "PENDING" | "ACTIVE" | "FAILED" | "EXPIRED" | "CANCELED";
 
 export type BffPaymentTokenFailureCode =
   | "ACCOUNT_ALREADY_LINKED"
@@ -107,6 +103,10 @@ export type BffPaymentRequest = {
    * Only returned when the payment request is created, not on polling
    */
   session_token_request_id?: string;
+  /**
+   * Only returned when the payment request is created, not on polling
+   */
+  customer?: BffCustomer | null;
 };
 
 export enum BffPaymentEntityType {
@@ -154,8 +154,7 @@ export function getFailureCodeCopyKey<
 
 export function getPaymentEntityStatusCopyKey<
   T extends
-    | BffPaymentEntityType.PaymentRequest
-    | BffPaymentEntityType.PaymentToken,
+    BffPaymentEntityType.PaymentRequest | BffPaymentEntityType.PaymentToken,
   S extends "FAILED" | "EXPIRED" | "CANCELED",
   const Suffix extends string,
 >(entityType: T, status: S, suffix: Suffix) {

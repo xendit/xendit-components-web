@@ -51,6 +51,6 @@ export default defineConfig({
       reporter: process.env.CI ? ["lcov"] : ["html"],
       include: ["sdk/src/**/*.{ts,tsx}", "secure-iframe/src/**/*.{ts,tsx}"],
     },
-    pool: "threads",
+    pool: "forks",
   },
 });

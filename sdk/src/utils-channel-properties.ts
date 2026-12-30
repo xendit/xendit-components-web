@@ -139,8 +139,7 @@ export function getCardNumberFromChannelProperties(
 }
 
 /**
- * lookup result isn't cleared when the card number changes, so it can point to a stale card.
- * Returns null if `cardDetails.cardNumber` no longer matches the form's card number.
+ * Returns card details, after checking that the card number still matches the queried card number.
  */
 export function getCardDetailsForCurrentCardNumber(
   channelProperties: ChannelProperties | null,

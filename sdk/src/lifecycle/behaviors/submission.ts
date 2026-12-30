@@ -4,11 +4,7 @@ import {
   BffPaymentEntity,
   BffPaymentEntityType,
   BffPaymentRequest,
-  BffPaymentRequestFailureCode,
   BffPaymentToken,
-  BffPaymentTokenFailureCode,
-  getFailureCodeCopyKey,
-  getPaymentEntityStatusCopyKey,
   toPaymentEntity,
 } from "../../backend-types/payment-entity";
 import { BffSessionType } from "../../backend-types/session";
@@ -41,11 +37,20 @@ import {
 import { BlackboardType } from "../behavior-tree";
 import { Behavior } from "../behavior-tree-runner";
 import { NetworkError } from "../../networking";
-import { TFunction } from "../../localization";
 import { discardPaymentEntity } from "./utils/discard";
-import { CustomerDetails } from "../../backend-types/customer";
+import {
+  BffCustomer,
+  CreatePaymentRequestCustomer,
+  CustomerDetails,
+} from "../../backend-types/customer";
+import {
+  buildCustomerFieldPlan,
+  mapCustomerDetailsToPayload,
+  parseCustomerFieldsConfig,
+} from "../../customer-fields";
 import { SessionTelemetryScope } from "../../telemetry";
 import { TelemetryEvents } from "../../telemetry-events";
+import { inferSubmissionEndReason } from "./utils-submission";
 import { BffSubscription } from "../../backend-types/subscription";
 
 export type SubmissionError = {
@@ -122,72 +127,21 @@ export class SubmissionBehavior implements Behavior {
     }
 
     // Determine reason for submission end
-    let reason: string;
-    let userErrorMessage: string[] | undefined = undefined;
-    let developerErrorMessage:
-      | {
-          type: "NETWORK_ERROR" | "ERROR" | "FAILURE";
-          code: string;
-        }
-      | undefined = undefined;
-
-    if (this.bb.world.session.status !== "ACTIVE") {
-      // if status is not active, that's why we ended submission
-      reason = `SESSION_${this.bb.world.session.status}`;
-    } else if (
-      this.submissionError &&
-      isSubmissionError(this.submissionError) &&
-      this.submissionError.code === "SESSION_EXPIRED"
-    ) {
-      reason = "SESSION_EXPIRED";
-    } else if (
-      paymentEntity &&
-      (paymentEntity.entity.status === "FAILED" ||
-        paymentEntity.entity.status === "CANCELED" ||
-        paymentEntity.entity.status === "EXPIRED")
-    ) {
-      // the payment entity failed, was canceled or expired
-      reason = `PAYMENT_${paymentEntity.type}_${paymentEntity.entity.status}`;
-      userErrorMessage = failureCodeUserErrorMessage(
-        t,
-        paymentEntity.type,
-        paymentEntity.entity.status,
-        paymentEntity.entity.failure_code,
-      );
-      developerErrorMessage = {
-        type: "FAILURE",
-        code: paymentEntity.entity.failure_code ?? "UNKNOWN",
-      };
-    } else if (this.submissionError) {
-      // there was an error during submission
-      reason = "REQUEST_FAILED";
-      if (isSubmissionError(this.submissionError)) {
-        // explicit error message from the server
-        userErrorMessage = this.submissionError.text;
-
-        if (this.submissionError.code === "SESSION_NOT_ACTIVE") {
-          userErrorMessage = [
-            t("session_status.inactive.title"),
-            t("session_status.inactive.subtext"),
-          ];
-        }
-        developerErrorMessage = {
-          type: "ERROR",
-          code: this.submissionError.code,
-        };
-      } else {
-        // unknown or network error
-        userErrorMessage = defaultUserErrorMessage(t);
-        developerErrorMessage = {
-          type: "NETWORK_ERROR",
-          code: "NETWORK_ERROR",
-        };
-      }
+    const inferredEndReason = inferSubmissionEndReason(
+      this.bb.world.session,
+      paymentEntity,
+      this.submissionError,
+      t,
+    );
+    let reason = inferredEndReason.reason;
+    const { userErrorMessage, developerErrorMessage } = inferredEndReason;
+    if (reason) {
+      // ok, we got a reason from the infer function
     } else if (this.submission) {
-      // the submission is canceled during the request
+      // we didn't get a reason from the infer function but the request was sent and never finished
       reason = "REQUEST_ABORTED";
     } else {
-      // the submission was canceled during an action
+      // the only reason left is that the user bailed out
       reason = "ACTION_ABORTED";
     }
 
@@ -272,10 +226,30 @@ export class SubmissionBehavior implements Behavior {
       this.bb.channelData?.savePaymentMethod;
 
     // send customer details if channel wants it, and merchant did NOT already give us a customer
-    const customerDetails =
-      this.bb.channel?.requires_customer_details && !this.bb.world.customer
-        ? (this.bb.channelData?.customerDetails ?? { given_names: "" })
-        : undefined;
+    // when the customer details form is active, it is the only source of customer data
+    const customerDetailsPlan = buildCustomerFieldPlan({
+      sessionMode: this.bb.world.session.mode,
+      hasCustomer: !!this.bb.world.customer,
+      config: parseCustomerFieldsConfig(
+        this.bb.world.settings?.customer_fields,
+      ),
+      channelRequiresCustomerDetails:
+        !!this.bb.channel.requires_customer_details,
+      values: this.bb.customerDetailsFormValues,
+    });
+    let customerDetails:
+      CreatePaymentRequestCustomer | CustomerDetails | undefined;
+    if (customerDetailsPlan.active) {
+      customerDetails = mapCustomerDetailsToPayload(
+        customerDetailsPlan,
+        this.bb.customerDetailsFormValues,
+      );
+    } else {
+      customerDetails =
+        this.bb.channel?.requires_customer_details && !this.bb.world.customer
+          ? (this.bb.channelData?.customerDetails ?? { given_names: "" })
+          : undefined;
+    }
 
     // make actual request
     const promise = asyncSubmit(
@@ -290,7 +264,7 @@ export class SubmissionBehavior implements Behavior {
       customerDetails,
       subscription,
     )
-      .then((paymentEntity: BffPaymentEntity) => {
+      .then(({ paymentEntity, customer }) => {
         // clear abort controller since the request is complete
         this.submission = null;
 
@@ -320,6 +294,7 @@ export class SubmissionBehavior implements Behavior {
         this.bb.dispatchEvent(
           new InternalUpdateWorldState({
             paymentEntity,
+            customer,
             sessionTokenRequestId:
               paymentEntity.entity.session_token_request_id,
           }),
@@ -383,16 +358,23 @@ async function asyncSubmit(
   channelProperties: ChannelProperties,
   abortController: AbortController,
   savePaymentMethod: boolean | undefined,
-  customerDetails: CustomerDetails | undefined,
+  customerDetails: CreatePaymentRequestCustomer | CustomerDetails | undefined,
   subscription: BffSubscription | undefined,
-): Promise<BffPaymentEntity> {
+): Promise<{
+  paymentEntity: BffPaymentEntity;
+  customer: BffCustomer | undefined;
+}> {
   let result: BffPaymentToken | BffPaymentRequest;
   if (mock) {
     // mock implementation
     switch (sessionType) {
       case "PAY": {
         await cancellableSleep(MOCK_NETWORK_DELAY_MS, abortController.signal);
-        result = makeTestPaymentRequest(channelCode, mockActionType);
+        result = makeTestPaymentRequest(
+          channelCode,
+          mockActionType,
+          customerDetails,
+        );
         break;
       }
       case "SAVE": {
@@ -404,7 +386,11 @@ async function asyncSubmit(
         assert<BffSubscription>(subscription);
         await cancellableSleep(MOCK_NETWORK_DELAY_MS, abortController.signal);
         if (subscription.require_payment_to_activate) {
-          result = makeTestPaymentRequest(channelCode, mockActionType);
+          result = makeTestPaymentRequest(
+            channelCode,
+            mockActionType,
+            customerDetails,
+          );
         } else {
           result = makeTestPaymentToken(channelCode, mockActionType);
         }
@@ -484,40 +470,11 @@ async function asyncSubmit(
     }
   }
 
-  return toPaymentEntity(result);
-}
+  // payment requests may carry the customer; tokens never do. null -> undefined
+  const customer =
+    "payment_request_id" in result ? (result.customer ?? undefined) : undefined;
 
-function defaultUserErrorMessage(t: TFunction): string[] {
-  return [
-    t("default_error.title"),
-    t("default_error.message_1"),
-    t("default_error.message_2"),
-  ];
-}
-
-function failureCodeUserErrorMessage(
-  t: TFunction,
-  type: BffPaymentEntityType,
-  status: "FAILED" | "EXPIRED" | "CANCELED",
-  failureCode:
-    | BffPaymentTokenFailureCode
-    | BffPaymentRequestFailureCode
-    | undefined,
-): string[] {
-  const title = t(getPaymentEntityStatusCopyKey(type, status, "title"));
-  const subtext = failureCode
-    ? t(
-        getFailureCodeCopyKey(failureCode),
-        t("failure_code_unknown", { failureCode }),
-      )
-    : t(getPaymentEntityStatusCopyKey(type, status, "subtext"));
-  return [title, subtext];
-}
-
-function isSubmissionError(
-  error: Error | SubmissionError,
-): error is SubmissionError {
-  return !("message" in error) && "text" in error && "code" in error;
+  return { paymentEntity: toPaymentEntity(result), customer };
 }
 
 function getMockActionType(bb: BlackboardType) {

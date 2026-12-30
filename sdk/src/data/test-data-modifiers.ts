@@ -5,6 +5,12 @@ import {
 } from "../backend-types/channel";
 import { BffPollResponse } from "../backend-types/common";
 import {
+  BffCustomer,
+  CreatePaymentRequestCustomer,
+  CustomerDetails,
+} from "../backend-types/customer";
+import { BffDigitalWallets } from "../backend-types/digital-wallets";
+import {
   BffAction,
   BffPaymentEntity,
   BffPaymentEntityType,
@@ -200,10 +206,34 @@ export function withPaymentEntityStatus<
   };
 }
 
+function makeTestCustomer(
+  payload: CreatePaymentRequestCustomer | CustomerDetails,
+): BffCustomer {
+  const full = payload as Partial<CreatePaymentRequestCustomer>;
+  const legacy = payload as Partial<CustomerDetails>;
+  const detail = full.individual_detail;
+  return {
+    id: `cust-${randomUUID()}`,
+    type: "INDIVIDUAL",
+    individual_detail: {
+      given_names: detail?.given_names ?? legacy.given_names ?? "",
+      surname: detail?.surname ?? null,
+    },
+    business_detail: null,
+    email: full.email ?? null,
+    phone_number: full.phone_number ?? null,
+    mobile_number: null,
+  };
+}
+
 export function makeTestPaymentRequest(
   channelCode: string,
   mockActionType: MockActionType | undefined,
+  customer?: CreatePaymentRequestCustomer | CustomerDetails,
 ): BffPaymentRequest {
+  const customerField = customer
+    ? { customer: makeTestCustomer(customer) }
+    : {};
   if (mockActionType === "PENDING") {
     return {
       payment_request_id: `pr-${randomUUID()}`,
@@ -211,6 +241,7 @@ export function makeTestPaymentRequest(
       channel_code: channelCode,
       actions: [],
       session_token_request_id: randomUUID(),
+      ...customerField,
     };
   } else if (mockActionType) {
     return {
@@ -219,6 +250,7 @@ export function makeTestPaymentRequest(
       channel_code: channelCode,
       actions: makeMockActions(mockActionType),
       session_token_request_id: randomUUID(),
+      ...customerField,
     };
   } else {
     return {
@@ -227,6 +259,7 @@ export function makeTestPaymentRequest(
       channel_code: channelCode,
       actions: [],
       session_token_request_id: randomUUID(),
+      ...customerField,
     };
   }
 }
@@ -574,5 +607,57 @@ export function makeMockPaymentOptions(
         code: undefined, // this item has no code (like TH installment channels)
       },
     ],
+  };
+}
+
+export function makeMockGooglepayConfig(): BffDigitalWallets {
+  return {
+    google_pay: {
+      merchant_id: "mock-googlepay-merchant-id",
+      allowed_payment_methods: [
+        {
+          channel_code: "CARDS",
+          payment_request_id: null,
+          payment_method_specification: {
+            type: "CARD",
+            parameters: {
+              billingAddressRequired: true,
+              allowedAuthMethods: ["PAN_ONLY", "CRYPTOGRAM_3DS"],
+              allowedCardNetworks: ["AMEX", "MASTERCARD", "VISA"],
+            } satisfies google.payments.api.CardParameters,
+            tokenizationSpecification: {
+              type: "PAYMENT_GATEWAY",
+              parameters: {
+                gateway: "xendit",
+                gatewayMerchantId: "exampleGatewayMerchantId",
+              },
+            },
+          },
+        },
+        {
+          channel_code: "MOCK_GOOGLE_PAY_EWALLET",
+          payment_request_id: "pr-mock-payment-request-id",
+          payment_method_specification: {
+            type: "EWALLET",
+            processingSpecification: {
+              // change this to TOUCH_N_GO to test with gpay test mode
+              // but the countryCode and currency need to be changed to MY and MRY
+              type: "DANA",
+              parameters: {
+                ewalletMerchantAccount: "MOCK_MERCHANT_001",
+                ewalletMerchantName: "MockMerchant",
+                pspCallbackUrl:
+                  "https://mock.xendit.co/callbacks/payment_callbacks",
+                pspOrderExpiration: "2099-01-01T00:00:00+08:00",
+                pspOrderMcc: "MOCK_PRODUCT_CODE",
+                pspOrderTimestamp: "2027-01-01T00:00:00+08:00",
+                pspTransactionReference: "xpr_dacjgthm0dec738i2atg",
+              },
+            },
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          } as any,
+        },
+      ],
+    },
   };
 }

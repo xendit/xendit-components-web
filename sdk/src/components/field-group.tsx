@@ -7,7 +7,6 @@ import { internal } from "../internal";
 import { useSdk } from "./session-provider";
 import { getLocalizedErrorMessage } from "../localization";
 import { channelPropertyFieldValidate } from "../validation";
-import { getCardDetailsForCurrentCardNumber } from "../utils-channel-properties";
 import {
   InternalPopulateFieldForSimulationEvent,
   InternalSetFieldTouchedEvent,
@@ -48,6 +47,52 @@ interface Props {
   simulationScenarios?: Scenarios | null;
 }
 
+/**
+ * Computes a field's position within its group from the spans of all fields
+ * in the group.
+ */
+export const calculateFieldPosition = (
+  fieldGroupSpans: number[],
+  groupRowCount: number,
+  index: number,
+) => {
+  const fieldPositionBySpan = fieldGroupSpans
+    .slice(0, index)
+    .reduce((agg, span) => agg + span, 0);
+  const fieldRow = index === 0 ? 0 : Math.floor(fieldPositionBySpan / 2);
+  const fieldColumn = fieldPositionBySpan % 2;
+  const isLastRow = fieldRow === groupRowCount - 1;
+
+  return { fieldPositionBySpan, fieldRow, fieldColumn, isLastRow };
+};
+
+/**
+ * Returns the corner-radius and border-collapse classes for a field, based on
+ * its position within its group.
+ */
+export const getFieldClassNames = (
+  fieldGroupSpans: number[],
+  groupRowCount: number,
+  field: Pick<ChannelFormField, "span">,
+  index: number,
+  position: ReturnType<typeof calculateFieldPosition>,
+) => {
+  const { fieldPositionBySpan, fieldRow, fieldColumn, isLastRow } = position;
+  return classNames({
+    [CSS_CLASSES.BOTTOM_LEFT_0]:
+      groupRowCount > fieldRow + 1 || fieldPositionBySpan % 2 === 1,
+    [CSS_CLASSES.BOTTOM_RIGHT_0]: !!fieldGroupSpans[index + 1],
+    [CSS_CLASSES.TOP_LEFT_0]: index > 0,
+    [CSS_CLASSES.TOP_RIGHT_0]:
+      !(fieldRow === 0 && fieldColumn === 1) &&
+      !(fieldRow === 0 && fieldColumn === 0 && field.span === 2),
+    [CSS_CLASSES.COLLAPSE_RIGHT]: field.span === 1 && fieldColumn === 0,
+    [CSS_CLASSES.COLLAPSE_LEFT]: field.span === 1 && fieldColumn === 1,
+    [CSS_CLASSES.COLLAPSE_TOP]: fieldPositionBySpan >= 2,
+    [CSS_CLASSES.COLLAPSE_BOTTOM]: !isLastRow,
+  });
+};
+
 const FieldGroup = ({
   fieldGroup,
   groupIndex,
@@ -69,38 +114,6 @@ const FieldGroup = ({
   const groupRowCount = Math.ceil(
     fieldGroup.reduce((agg, field) => agg + field.span, 0) / 2,
   );
-
-  const calculateFieldPosition = (index: number) => {
-    const fieldPositionBySpan = fieldGroupSpans
-      .slice(0, index)
-      .reduce((agg, span) => agg + span, 0);
-    const fieldRow = index === 0 ? 0 : Math.floor(fieldPositionBySpan / 2);
-    const fieldColumn = fieldPositionBySpan % 2;
-    const isLastRow = fieldRow === groupRowCount - 1;
-
-    return { fieldPositionBySpan, fieldRow, fieldColumn, isLastRow };
-  };
-
-  const getFieldClassNames = (
-    field: ChannelFormField,
-    index: number,
-    position: ReturnType<typeof calculateFieldPosition>,
-  ) => {
-    const { fieldPositionBySpan, fieldRow, fieldColumn, isLastRow } = position;
-    return classNames({
-      [CSS_CLASSES.BOTTOM_LEFT_0]:
-        groupRowCount > fieldRow + 1 || fieldPositionBySpan % 2 === 1,
-      [CSS_CLASSES.BOTTOM_RIGHT_0]: !!fieldGroupSpans[index + 1],
-      [CSS_CLASSES.TOP_LEFT_0]: index > 0,
-      [CSS_CLASSES.TOP_RIGHT_0]:
-        !(fieldRow === 0 && fieldColumn === 1) &&
-        !(fieldRow === 0 && fieldColumn === 0 && field.span === 2),
-      [CSS_CLASSES.COLLAPSE_RIGHT]: field.span === 1 && fieldColumn === 0,
-      [CSS_CLASSES.COLLAPSE_LEFT]: field.span === 1 && fieldColumn === 1,
-      [CSS_CLASSES.COLLAPSE_TOP]: fieldPositionBySpan >= 2,
-      [CSS_CLASSES.COLLAPSE_BOTTOM]: !isLastRow,
-    });
-  };
 
   useLayoutEffect(() => {
     const containerElement = groupContainerRef.current;
@@ -136,7 +149,12 @@ const FieldGroup = ({
         continue;
       }
 
-      const err = channelPropertyFieldValidate(field, channelProperties ?? {});
+      const err = channelPropertyFieldValidate(
+        field,
+        channelProperties ?? {},
+        channel,
+        channelComponentData,
+      );
       if (!err) {
         // ok, no error
         continue;
@@ -144,29 +162,6 @@ const FieldGroup = ({
 
       errors[formFieldName(field)] =
         getLocalizedErrorMessage(t, err, field) ?? "";
-    }
-
-    // brand mismatch check for credit_card_number
-    for (const field of fieldGroup) {
-      if (field.type.name !== "credit_card_number") continue;
-      if (!touchedFields[formFieldName(field)]) continue;
-      if (errors[formFieldName(field)] !== undefined) continue;
-
-      const allowedBrands = channel?.card?.brands;
-      const schemes = getCardDetailsForCurrentCardNumber(
-        channelProperties,
-        channelComponentData,
-      )?.schemes;
-      if (allowedBrands?.length && schemes?.length) {
-        if (!schemes.some((s) => allowedBrands.some((b) => b.name === s))) {
-          errors[formFieldName(field)] =
-            getLocalizedErrorMessage(
-              t,
-              { localeKey: "validation.card_brand_not_allowed" },
-              field,
-            ) ?? "";
-        }
-      }
     }
 
     return errors;
@@ -205,8 +200,18 @@ const FieldGroup = ({
           className={`xendit-form-field-group ${error ? "invalid" : ""}`}
         >
           {fieldGroup.map((field, index) => {
-            const position = calculateFieldPosition(index);
-            const className = getFieldClassNames(field, index, position);
+            const position = calculateFieldPosition(
+              fieldGroupSpans,
+              groupRowCount,
+              index,
+            );
+            const className = getFieldClassNames(
+              fieldGroupSpans,
+              groupRowCount,
+              field,
+              index,
+              position,
+            );
 
             return (
               <Field

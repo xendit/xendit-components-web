@@ -216,6 +216,11 @@ export interface XenditIndividualCustomer {
    */
   mobileNumber?: string;
 
+  /**
+   * Phone number of customer in E.164 format +(country code)(subscriber number)
+   */
+  phoneNumber?: string;
+
   individualDetail: {
     /**
      * Primary or first name(s) of customer.
@@ -244,6 +249,11 @@ export interface XenditBusinessCustomer {
    * Mobile number of customer in E.164 format +(country code)(subscriber number)
    */
   mobileNumber?: string;
+
+  /**
+   * Phone number of customer in E.164 format +(country code)(subscriber number)
+   */
+  phoneNumber?: string;
 
   businessDetail: {
     /**

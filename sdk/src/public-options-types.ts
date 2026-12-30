@@ -35,6 +35,26 @@ export interface XenditSdkOptions {
   enablePaylinks?: boolean;
 
   /**
+   * For ewallet payment methods, when submitting, attempt to use a digital wallet to pay instead, if the digital wallet SDK is loaded and the user has a linked account with that ewallet.
+   *
+   * If the user doesn't have a linked account or the user cancels, the submission proceeds as normal.
+   *
+   * This happens before the submission-begin event.
+   *
+   * Default `false`.
+   */
+  enableDigitalWalletProbe?: {
+    /**
+     * Which digital wallet to try.
+     */
+    digitalWallet: "GOOGLE_PAY";
+    /**
+     * Which channels to enable this feature for.
+     */
+    channels: null | string[];
+  };
+
+  /**
    * If set, loads the specified locale file at the same time as session initialization.
    * This saves a round-trip if not using english. English is always loaded.
    * If the preloaded locale doesn't match `session.locale`, english is used (but strings from the server remain localized).
@@ -173,14 +193,7 @@ export type IframeAppearanceOptions = {
 export type GooglePayButtonOptions = {
   buttonColor?: "default" | "black" | "white";
   buttonType?:
-    | "pay"
-    | "book"
-    | "buy"
-    | "checkout"
-    | "order"
-    | "plain"
-    | "long"
-    | "short";
+    "pay" | "book" | "buy" | "checkout" | "order" | "plain" | "long" | "short";
   buttonRadius?: number;
   buttonSizeMode?: "fill" | "static";
   buttonBorderType?: "no_border" | "default_border";
@@ -192,13 +205,7 @@ export type GooglePayButtonOptions = {
 export type ApplePayButtonOptions = {
   buttonStyle?: "black" | "white" | "white-outline";
   buttonType?:
-    | "plain"
-    | "buy"
-    | "check-out"
-    | "book"
-    | "order"
-    | "donate"
-    | "subscribe";
+    "plain" | "buy" | "check-out" | "book" | "order" | "donate" | "subscribe";
 };
 
 /**

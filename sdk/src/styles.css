@@ -356,7 +356,8 @@ xendit-payment-channel select::placeholder {
 /* Payment channel */
 
 xendit-payment-channel[inert],
-xendit-channel-picker[inert] {
+xendit-channel-picker[inert],
+xendit-customer-details-form[inert] {
   filter: opacity(0.5) grayscale(1);
 }
 
@@ -447,6 +448,19 @@ xendit-channel-picker[inert] {
   background: var(--xendit-color-background);
   border-radius: var(--xendit-radius-2);
   appearance: none;
+}
+
+.xendit-channel-form-field input.xendit-form-field-inner[readonly] {
+  background: var(--xendit-color-disabled);
+  color: var(--xendit-color-text-secondary);
+  cursor: default;
+  caret-color: transparent;
+  pointer-events: none;
+}
+
+.xendit-channel-form-field input.xendit-form-field-inner[readonly]:focus {
+  border-color: var(--xendit-color-border);
+  box-shadow: none;
 }
 
 .xendit-channel-form-field.field-radius-tl-0 .xendit-form-field-inner {

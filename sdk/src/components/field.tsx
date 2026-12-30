@@ -21,6 +21,8 @@ export interface FieldProps {
   onChange: (isInitial?: boolean) => void;
   className?: string;
   invalid?: boolean;
+  /** Restricts the codes offered by a country field. Unrestricted if omitted. */
+  allowedCountryCodes?: ReadonlySet<string>;
 }
 
 const Field: FunctionComponent<FieldProps> = (props) => {

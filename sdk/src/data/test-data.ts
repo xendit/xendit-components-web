@@ -96,6 +96,20 @@ export function makeTestBffData(): BffResponse {
                 "https://assets.xendit.co/payment-session/logos/JCB.svg",
             },
           ],
+          brands_enforced: [
+            {
+              name: "VISA",
+            },
+            {
+              name: "MASTERCARD",
+            },
+            {
+              name: "JCB",
+            },
+            {
+              name: "MAESTRO",
+            },
+          ],
         },
         form: [
           {
@@ -371,25 +385,6 @@ export function makeTestBffData(): BffResponse {
         ],
       },
       {
-        brand_name: "Mock E-Wallet Channel (Redirect and Paylink actions)",
-        channel_code: "MOCK_EWALLET_PAYLINK",
-        brand_logo_url: "https://placehold.co/48x48.png?text=Logo",
-        ui_group: "other",
-        pm_type: "EWALLET",
-        allow_pay_without_save: false,
-        allow_save: false,
-        brand_color: "#000000",
-        min_amount: 1000,
-        max_amount: 100000000,
-        requires_customer_details: false,
-        _mock_action_type: ["REDIRECT", "PAYLINK"],
-        form: [],
-        instructions: [
-          "Mock E-Wallet channel",
-          "This mock channel has a redirect and a paylink action.",
-        ],
-      },
-      {
         brand_name: "Mock E-Wallet Channel (Iframe action)",
         channel_code: "MOCK_EWALLET_IFRAME",
         brand_logo_url: "https://placehold.co/48x48.png?text=Logo",
@@ -535,6 +530,25 @@ export function makeTestBffData(): BffResponse {
         ],
       },
       {
+        brand_name: "Mock QR Channel (with paylink action)",
+        channel_code: "MOCK_QR_PAYLINK",
+        brand_logo_url: "https://placehold.co/48x48.png?text=Logo",
+        ui_group: "other",
+        pm_type: "QR_CODE",
+        allow_pay_without_save: false,
+        allow_save: false,
+        brand_color: "#000000",
+        min_amount: 1000,
+        max_amount: 100000000,
+        requires_customer_details: false,
+        _mock_action_type: ["QR", "PAYLINK"],
+        form: [],
+        instructions: [
+          "Mock QR channel with paylink",
+          "This mock channel has a QR and a paylink action.",
+        ],
+      },
+      {
         brand_name: "Mock Direct Debit Channel",
         channel_code: "MOCK_DIRECT_DEBIT",
         brand_logo_url: "https://placehold.co/48x48.png?text=Logo",
@@ -658,6 +672,24 @@ export function makeTestBffData(): BffResponse {
         instructions: [
           "Mock Installments channel",
           "This mock channel behaves similarly to production installment channels in Thailand.",
+        ],
+      },
+      {
+        brand_name: "Mock Google Pay Ewallet Channel",
+        channel_code: "MOCK_GOOGLE_PAY_EWALLET",
+        brand_logo_url: "https://placehold.co/48x48.png?text=Logo",
+        ui_group: "other",
+        pm_type: "EWALLET",
+        allow_pay_without_save: false,
+        allow_save: false,
+        brand_color: "#000000",
+        min_amount: 1000,
+        max_amount: 100000000,
+        requires_customer_details: false,
+        form: [],
+        instructions: [
+          "This channel will try a googlepay transaction before making a submission",
+          "It falls back to a regular submission when it fails",
         ],
       },
       {
@@ -1111,6 +1143,50 @@ export function makeTestBffData(): BffResponse {
         ],
       },
       {
+        brand_name: "Disabled Field Test",
+        channel_code: "UI_DISABLED_FIELD_TEST",
+        brand_logo_url: "https://placehold.co/48x48.png?text=Logo",
+        ui_group: "ui_tests",
+        allow_pay_without_save: true,
+        allow_save: false,
+        brand_color: "#000000",
+        min_amount: 1000,
+        max_amount: 100000000,
+        requires_customer_details: false,
+        form: [
+          {
+            group_label: "Payer Name",
+            label: "Payer Name",
+            placeholder: "Payer Name",
+            type: {
+              name: "text",
+              min_length: 1,
+              max_length: 250,
+            },
+            channel_property: "payer_name",
+            required: true,
+            span: 2,
+            initial_value: "John Doe",
+            disabled: true,
+          },
+          {
+            label: "Editable Text",
+            placeholder: "Editable",
+            type: {
+              name: "text",
+              max_length: 50,
+            },
+            channel_property: "editable_text",
+            required: false,
+            span: 2,
+          },
+        ],
+        instructions: [
+          "This test demonstrates a disabled field (like Alfamart's payer name).",
+          "The disabled field shows its initial value, cannot be edited, and its value is still submitted.",
+        ],
+      },
+      {
         brand_name: "State/Province Field Test",
         channel_code: "UI_STATE_PROVINCE_TEST",
         brand_logo_url: "https://placehold.co/48x48.png?text=Logo",
@@ -1467,7 +1543,7 @@ export function makeTestBffData(): BffResponse {
         allowed_payment_methods: [
           {
             channel_code: "CARDS",
-            payment_request_id: `pr-${randomHexString(32)}`,
+            payment_request_id: null,
             payment_method_specification: {
               type: "CARD",
               parameters: {
@@ -1483,6 +1559,29 @@ export function makeTestBffData(): BffResponse {
                 },
               },
             },
+          },
+          {
+            channel_code: "MOCK_GOOGLE_PAY_EWALLET",
+            payment_request_id: "pr-mock-payment-request-id",
+            payment_method_specification: {
+              type: "EWALLET",
+              processingSpecification: {
+                // change this to TOUCH_N_GO to test with gpay test mode
+                // but the countryCode and currency need to be changed to MY and MRY
+                type: "DANA",
+                parameters: {
+                  ewalletMerchantAccount: "MOCK_MERCHANT_001",
+                  ewalletMerchantName: "MockMerchant",
+                  pspCallbackUrl:
+                    "https://mock.xendit.co/callbacks/payment_callbacks",
+                  pspOrderExpiration: "2099-01-01T00:00:00+08:00",
+                  pspOrderMcc: "MOCK_PRODUCT_CODE",
+                  pspOrderTimestamp: "2027-01-01T00:00:00+08:00",
+                  pspTransactionReference: "xpr_dacjgthm0dec738i2atg",
+                },
+              },
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            } as any,
           },
         ],
       },
@@ -1515,6 +1614,12 @@ export function makeTestBffData(): BffResponse {
     },
     experiments: {},
     settings: {
+      customer_fields: {
+        full_name: "REQUIRED",
+        email: "OPTIONAL",
+        phone_number: "OPTIONAL",
+        shipping_address: "REQUIRED",
+      },
       branding: {
         brand_colour: "#000000",
       },
